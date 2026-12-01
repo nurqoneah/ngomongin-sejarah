@@ -50,6 +50,7 @@ Konten sejarah yang diceritain dengan gaya ngobrol santai, pakai narasi suara Ba
 | 042 | [Timnas Putri Kita Pernah 4 Besar Asia: Garuda Pertiwi dari Taipei 1977 sampai Trofi Pertama 2024](konten/042-timnas-putri-empat-besar-asia/naskah.md) | Shorts 9:16 ✅ |
 | 043 | [Jalan Tol Pernah Ditolak: Jagorawi, Tol Pertama Indonesia (1955–1978)](konten/043-jagorawi-tol-pertama/naskah.md) | Shorts 9:16 ✅ |
 | 044 | [Kenapa Pita Merah? Asal-usul Hari AIDS Sedunia & Kasus AIDS Pertama di Indonesia (1981–1991)](konten/044-hari-aids-pita-merah/naskah.md) | Shorts 9:16 ✅ |
+| 045 | [Dulu di Balik KTP Ada Sumpah: Sejarah KTP & Arti 16 Digit NIK (± 1929–2026)](konten/045-sejarah-ktp-nik/naskah.md) | Shorts 9:16 ✅ |
 
 ## Struktur
 
