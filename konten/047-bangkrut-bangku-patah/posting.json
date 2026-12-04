@@ -1,0 +1,20 @@
+{
+  "youtube": {
+    "video_id": "M7-BVBN67No",
+    "url": "https://youtube.com/shorts/M7-BVBN67No",
+    "status": "private",
+    "jadwal": null,
+    "waktu_upload": "2026-12-04T11:36:01+07:00"
+  },
+  "facebook": {
+    "video_id": "1926330001872974",
+    "status": "draft",
+    "waktu": "2026-12-04T11:36:18",
+    "studio": "https://business.facebook.com/latest/content_management"
+  },
+  "instagram": {
+    "media_id": "18350965516277722",
+    "permalink": "https://www.instagram.com/reel/Dgg3JHNzVpY/",
+    "waktu": "2026-12-04T04:37:44+0000"
+  }
+}
