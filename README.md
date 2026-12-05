@@ -54,6 +54,7 @@ Konten sejarah yang diceritain dengan gaya ngobrol santai, pakai narasi suara Ba
 | 046 | [Tujuh Pegawai Tak Pernah Pulang: Gedung Sate & Asal-usul Hari Bakti PU (1920–1952)](konten/046-gedung-sate-hari-bakti-pu/naskah.md) | Shorts 9:16 ✅ |
 | 047 | [Bangkrut = Bangku Patah? Asal-usul Kata Bank & Bank Pertama di Nusantara, Bank van Leening (Abad Pertengahan–1901)](konten/047-bangkrut-bangku-patah/naskah.md) | Shorts 9:16 ✅ |
 | 048 | [Kopi Pertama di Jawa Kena Banjir: Sejarah Kopi Nusantara & Jejaknya di Pondok Kopi (1696–1725)](konten/048-kopi-pertama-pondok-kopi/naskah.md) | Shorts 9:16 ✅ |
+| 049 | [Tempe Pernah Nyelametin Nyawa Tawanan Perang: Sejarah Tempe dari Serat Centhini sampai UNESCO (± 1815–2026)](konten/049-sejarah-tempe-penyelamat/naskah.md) | Shorts 9:16 ✅ |
 
 ## Struktur
 
