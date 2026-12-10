@@ -58,6 +58,7 @@ Konten sejarah yang diceritain dengan gaya ngobrol santai, pakai narasi suara Ba
 | 050 | [Tahu Lebih Tua dari Majapahit: Asal-usul Tahu, dari Prasasti 902 M sampai Tahu Sumedang (902–± 1917)](konten/050-tahu-lebih-tua-dari-majapahit/naskah.md) | Shorts 9:16 ✅ |
 | 051 | [Pearl Harbor Dibom Demi Minyak Kita: Embargo Minyak, Tarakan sampai Kalijati (1941–1942)](konten/051-pearl-harbor-minyak-hindia/naskah.md) | Shorts 9:16 ✅ |
 | 052 | [Perusahaan Terkaya Dunia Bangkrut Gara-Gara Korupsi: VOC & Plesetan "Vergaan Onder Corruptie" (1602–1799)](konten/052-voc-bangkrut-korupsi/naskah.md) | Shorts 9:16 ✅ |
+| 053 | [Dulu Laut Jawa Bukan Milik Kita: Deklarasi Djuanda & Lahirnya Negara Kepulauan (1939–1982)](konten/053-deklarasi-djuanda-laut-kita/naskah.md) | Shorts 9:16 ✅ |
 
 ## Struktur
 
