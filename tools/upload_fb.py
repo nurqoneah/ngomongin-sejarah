@@ -7,6 +7,7 @@ Setup sekali: python tools/login_meta.py (mengisi FB_PAGE_ID & FB_PAGE_TOKEN di 
     python tools/upload_fb.py 023            # pratinjau
     python tools/upload_fb.py 023 --kirim    # upload sebagai draft
     python tools/upload_fb.py --antrean --kirim   # konten terbaru yang belum ada di Facebook
+    python tools/upload_fb.py 055 --kirim --terbit   # langsung terbit (hanya kalau diminta)
 """
 
 import argparse
@@ -82,7 +83,7 @@ def antrean():
     raise SystemExit("Semua konten sudah ada di Facebook.")
 
 
-def upload(env, no, kirim=False):
+def upload(env, no, kirim=False, terbit=False):
     folder, judul, caption = cari_konten(no)
     hist = riwayat(folder)
     if "facebook" in hist:
@@ -112,20 +113,24 @@ def upload(env, no, kirim=False):
         time.sleep(5)
     else:
         raise SystemExit("Upload lebih dari 5 menit. Coba lagi nanti.")
-    print("4/4 Menyimpan sebagai DRAFT…")
+    print("4/4 " + ("Menerbitkan (PUBLISHED)…" if terbit else "Menyimpan sebagai DRAFT…"))
     graph(env, f"{page}/video_reels", upload_phase="finish", video_id=video_id,
-          video_state="DRAFT", description=caption, title=judul[:250])
-    hist["facebook"] = {"video_id": video_id, "status": "draft",
+          video_state="PUBLISHED" if terbit else "DRAFT", description=caption, title=judul[:250])
+    hist["facebook"] = {"video_id": video_id, "status": "published" if terbit else "draft",
                         "waktu": datetime.now().isoformat(timespec="seconds"),
                         "studio": "https://business.facebook.com/latest/content_management"}
     (folder / "posting.json").write_text(json.dumps(hist, ensure_ascii=False, indent=2), encoding="utf-8")
-    print(f"✓ Draft Reels tersimpan (video {video_id}). Cek di Meta Business Suite → Konten → Draf.")
+    if terbit:
+        print(f"✓ Reels terbit: https://www.facebook.com/reel/{video_id}")
+    else:
+        print(f"✓ Draft Reels tersimpan (video {video_id}). Cek di Meta Business Suite → Konten → Draf.")
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("no", nargs="?", help="nomor konten, mis. 023")
     ap.add_argument("--kirim", action="store_true", help="benar-benar upload (sebagai draft)")
+    ap.add_argument("--terbit", action="store_true", help="langsung terbitkan (bukan draft); hanya atas permintaan eksplisit")
     ap.add_argument("--antrean", action="store_true", help="pilih konten terbaru yang belum ada di Facebook")
     ap.add_argument("--cek", action="store_true", help="tes token Halaman saja")
     a = ap.parse_args()
@@ -134,7 +139,7 @@ def main():
         info = graph(env, env["FB_PAGE_ID"], fields="name,followers_count", _get=True)
         print(f"Token Halaman OK: {info.get('name')} ({info.get('followers_count', 0)} pengikut)")
         return
-    upload(env, antrean() if a.antrean else a.no, a.kirim)
+    upload(env, antrean() if a.antrean else a.no, a.kirim, a.terbit)
 
 
 if __name__ == "__main__":
