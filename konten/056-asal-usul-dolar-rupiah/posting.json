@@ -1,0 +1,20 @@
+{
+  "youtube": {
+    "video_id": "hORokiklPsc",
+    "url": "https://youtube.com/shorts/hORokiklPsc",
+    "status": "private",
+    "jadwal": null,
+    "waktu_upload": "2026-12-12T06:40:13+07:00"
+  },
+  "facebook": {
+    "video_id": "1144413765045052",
+    "status": "draft",
+    "waktu": "2026-12-12T06:42:20",
+    "studio": "https://business.facebook.com/latest/content_management"
+  },
+  "instagram": {
+    "media_id": "18136372669705917",
+    "permalink": "https://www.instagram.com/reel/Dg070rJNOER/",
+    "waktu": "2026-12-11T23:43:17+0000"
+  }
+}
