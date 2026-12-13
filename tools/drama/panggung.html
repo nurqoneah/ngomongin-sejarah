@@ -127,6 +127,14 @@ function tokoh(L) {
     at(m(cyl(.63, .63, .14), '#7a4a2a'), 0, .7, 0, kepala);
   }
   if (L.tas) at(m(rbox(.9, 1.0, .45, .2), '#8a5a2b'), 0, 2.1, -.62, body);
+  if (L.busur) { // busur di tangan kiri, anak panah di tangan kanan
+    const b = at(m(new THREE.TorusGeometry(.95, .06, 8, 28, Math.PI * .9), '#6b3f1f'), 0, -1.05, 0, lengan[0]);
+    b.rotation.set(0, D(90), D(-81));
+    const tali = at(m(cyl(.015, .015, 1.85, 6), '#efe6d2'), 0, -1.05, .2, lengan[0]); tali.rotation.x = D(0);
+    const ap = at(new THREE.Group(), 0, -1.02, 0, lengan[1]);
+    at(m(cyl(.03, .03, 1.5, 6), '#c9a06a'), 0, -.6, 0, ap);
+    at(m(new THREE.ConeGeometry(.07, .2, 6), '#9aa6ae'), 0, -1.4, 0, ap).rotation.x = D(180);
+  }
   const s = L.skala || 1; g.scale.setScalar(s);
   g.userData = { body, lengan, kepala, wajah, ekspresi: 'normal', pose: 'berdiri', poseDari: 'berdiri', poseT: -9 };
   return g;
@@ -146,6 +154,9 @@ const POSE = {
   lambai: { l: [0, 12], r: [-10, -150], b: [0, 0, 0], k: 0 },
   peluk: { l: [-70, -25], r: [-70, 25], b: [5, 0, 0], k: 5 },
   panji: { l: [0, 12], r: [-150, -15], b: [0, 0, 0], k: -6 },
+  panah: { l: [-88, 4], r: [-84, -32], b: [0, 0, 0], k: 0 },
+  duduk: { l: [-20, 10], r: [-20, -10], b: [0, 0, -.55], k: 0 },
+  marah: { l: [-25, 35], r: [-25, -35], b: [-4, 0, 0], k: -6 },
 };
 function terapkanPose(a, t) {
   const u = a.userData, k = ease(clamp((t - u.poseT) / .45));
