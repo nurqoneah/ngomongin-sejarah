@@ -61,6 +61,7 @@ Konten sejarah yang diceritain dengan gaya ngobrol santai, pakai narasi suara Ba
 | 053 | [Dulu Laut Jawa Bukan Milik Kita: Deklarasi Djuanda & Lahirnya Negara Kepulauan (1939–1982)](konten/053-deklarasi-djuanda-laut-kita/naskah.md) | Shorts 9:16 ✅ |
 | 054 | [Indonesia Pernah 16 Tahun Tanpa Wakil Presiden: Kursi Kosong Sejak Hatta Mundur sampai Sri Sultan HB IX (1956–1973)](konten/054-kursi-wapres-kosong-16-tahun/naskah.md) | Shorts 9:16 ✅ |
 | 056 | [Dolar Artinya Lembah, Rupiah Artinya Perak: Asal-usul Nama Dua Mata Uang (± 1520–1946)](konten/056-asal-usul-dolar-rupiah/naskah.md) | Shorts 9:16 ✅ |
+| 057 | [Gunung Ini Pernah Ngusir Satu Desa: Rarud Batur, Letusan Gunung Batur yang Memindahkan Desa & Pura (1917–1935)](konten/057-rarud-batur-1926/naskah.md) | Shorts 9:16 ✅ |
 
 ## Struktur
 
