@@ -63,6 +63,7 @@ Konten sejarah yang diceritain dengan gaya ngobrol santai, pakai narasi suara Ba
 | 056 | [Dolar Artinya Lembah, Rupiah Artinya Perak: Asal-usul Nama Dua Mata Uang (± 1520–1946)](konten/056-asal-usul-dolar-rupiah/naskah.md) | Shorts 9:16 ✅ |
 | 057 | [Gunung Ini Pernah Ngusir Satu Desa: Rarud Batur, Letusan Gunung Batur yang Memindahkan Desa & Pura (1917–1935)](konten/057-rarud-batur-1926/naskah.md) | Shorts 9:16 ✅ |
 | 059 | [Orang Terkaya se-Asia Tenggara Dulu Orang Semarang: Oei Tiong Ham, Raja Gula yang Hartanya Disita Negara (1866–1961)](konten/059-oei-tiong-ham-raja-gula/naskah.md) | Shorts 9:16 ✅ |
+| 060 | [Sawit Kita Berawal dari Empat Pohon: Bibit di Kebun Raya Bogor, Tanaman Hias di Deli, sampai Produsen Terbesar Dunia (1848–sekarang)](konten/060-sawit-empat-pohon-bogor/naskah.md) | Shorts 9:16 ✅ |
 
 ## Struktur
 
