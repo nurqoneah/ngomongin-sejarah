@@ -8,3 +8,10 @@ app/dist/
 client_secret*.json
 token_*.json
 tools/drama/uji_suara/
+
+# drama gaya komik: draf & versi pembanding tidak ikut repo
+draf/*/shorts/
+*.tmp.mp4
+pratinjau-*.jpg
+konten/*/shorts/*-komik.*
+konten/*/shorts/*-draf*

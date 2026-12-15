@@ -1,0 +1,375 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Panggung komik — boneka kertas</title>
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Comic+Neue:wght@700&family=Old+Standard+TT:ital,wght@0,400;0,700;1,400&family=IM+Fell+English+SC&display=swap" rel="stylesheet">
+<style>html,body{margin:0;background:#3a3027}canvas{display:block}</style>
+</head>
+<body>
+<canvas id="c" width="1080" height="1920"></canvas>
+<script src="tokoh.js"></script>
+<script>
+/* Panggung gaya "Comic History": boneka kertas berpaku kuningan di halaman komik.
+   Antarmuka sama dengan tools/drama/panggung.html: window.muat(timeline), window.gambar(t, kualitas). */
+const W = 1080, H = 1920, cv = document.getElementById('c'), ctx = cv.getContext('2d');
+const KERTAS = '#F1E8D2', TINTA = '#2B2219', MERAH = '#C8463A', KUNINGAN = '#D9B158', MEJA = '#7B6A57', KUNING_PUCAT = '#F7E9A8';
+const PANEL = { x: 44, y: 190, w: 992, h: 1400 };
+const TANAH = 1190;            // y tanah (z = 0) di dalam panel
+const D = d => d * Math.PI / 180, clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x)), lerp = (a, b, k) => a + (b - a) * k;
+const ease = k => k * k * (3 - 2 * k);
+const pegas = k => k >= 1 ? 1 : 1 - Math.exp(-6 * k) * Math.cos(9 * k);      // lewat sedikit lalu kembali
+const dua = t => Math.floor(t * 12) / 12;                                     // animasi "on twos"
+function acak(seed) { let s = seed >>> 0; return () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296; }
+
+// ---------- tekstur kertas ----------
+const butir = document.createElement('canvas'); butir.width = 270; butir.height = 480;
+(() => { const g = butir.getContext('2d'), im = g.createImageData(270, 480), r = acak(7);
+  for (let i = 0; i < im.data.length; i += 4) { const v = 200 + r() * 55; im.data[i] = im.data[i + 1] = im.data[i + 2] = v; im.data[i + 3] = 255; }
+  g.putImageData(im, 0, 0); })();
+
+// ---------- muat potongan ----------
+const gambarCache = {};
+function muatGambar(src) { return gambarCache[src] || (gambarCache[src] = new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('gagal muat ' + src)); i.src = src; })); }
+async function muatBoneka(tokoh) {
+  const peran = PERAN[tokoh]; if (!peran) return null;
+  const [lembar, filter] = peran, L = LEMBAR[lembar], B = { L, lembar, bagian: {}, kepala: {} };
+  const ambil = async no => {
+    const im = await muatGambar(`potongan/${lembar}/${String(no).padStart(2, '0')}.png`);
+    if (!filter) return im;
+    const c = document.createElement('canvas'); c.width = im.width; c.height = im.height;
+    const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0); const asli = g.getImageData(0, 0, c.width, c.height);
+    g.clearRect(0, 0, c.width, c.height); g.filter = filter; g.drawImage(im, 0, 0); g.filter = 'none';
+    const baru = g.getImageData(0, 0, c.width, c.height), a = asli.data, b = baru.data;
+    for (let i = 0; i < a.length; i += 4) { const R = a[i], G = a[i + 1], Bl = a[i + 2];   // kulit jangan ikut diwarnai
+      if (R > 150 && G > 105 && Bl > 70 && R > G && G > Bl && R - Bl > 22 && R - Bl < 125 && R - G < 75) { b[i] = R; b[i + 1] = G; b[i + 2] = Bl; } }
+    g.putImageData(baru, 0, 0); return c;
+  };
+  for (const k of ['badan', 'la', 'lb', 'busur', 'panji', 'mangkuk', 'cambuk', 'ikan']) if (L[k] != null) B.bagian[k] = await ambil(L[k]);
+  if (L.lebar) { const im = B.bagian.badan, x0 = Math.max(0, Math.round((L.cx || .5) * im.width - L.lebar / 2 - 14)), w = Math.min(im.width - x0, L.lebar + 28);   // jubah panjang: buang kaki yang ikut menempel
+    const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; c.getContext('2d').drawImage(im, x0, 0, w, im.height, x0, 0, w, im.height); B.bagian.badan = c; }
+  if (L.kaki) { B.bagian.kakiL = await ambil(L.kaki[0]); B.bagian.kakiR = await ambil(L.kaki[1]); }
+  if (L.topi) B.bagian.topi = await ambil(L.topi.no);
+  for (const [e, no] of Object.entries(L.kepala)) B.kepala[e] = await muatGambar(`potongan/${lembar}/${String(no).padStart(2, '0')}.png`);
+  return B;
+}
+
+// ---------- pose: [bahuKiri, sikuKiri, bahuKanan, sikuKanan, kakiKiri, kakiKanan, condong, turun, kepala] (derajat / px lembar)
+// bahu: 0 = lurus ke bawah, positif = menjauh dari badan (90 mendatar, 170 ke atas); siku: tekukan tambahan
+const POSE = {
+  berdiri: [10, 8, 10, 8, 0, 0, 0, 0, 0], tunjuk: [10, 8, 88, 4, 0, 0, 3, 0, 0], angkat: [150, 12, 150, 12, 0, 0, 0, -6, -4],
+  kepal: [38, 105, 38, 105, 0, 0, 0, 0, 0], minum: [10, 8, 60, 150, 0, 0, -3, 0, -8], sedih: [4, 2, 4, 2, 0, 0, 0, 10, 14],
+  gali: [48, -40, 60, -30, 0, 0, 12, 26, 10], tunggang: [26, -44, 26, -44, 26, 26, 0, 0, 0], lambai: [10, 8, 150, 30, 0, 0, 0, 0, 0],
+  peluk: [58, -118, 58, -118, 0, 0, 0, 0, 6], panji: [10, 8, 96, 62, 0, 0, 0, 0, 0], panah: [92, 2, 78, 118, 0, 0, -2, 0, 0],
+  duduk: [18, -30, 18, -30, 58, 58, 0, 70, 0], marah: [44, 112, 100, 20, 0, 0, 4, 0, 0],
+  berbaring: [20, 10, 20, 10, 0, 0, 0, 0, 0], jatuh: [70, 20, 100, 30, 0, 0, 0, 0, 0],
+};
+const REBAH = { berbaring: 1, jatuh: 1 };
+
+// ---------- gambar boneka ----------
+function potong(g, im, pivot, sudut, sx = 1) { // gambar potongan diputar di titik pivot (px potongan)
+  g.save(); g.rotate(sudut); g.scale(sx, 1); g.drawImage(im, -pivot[0], -pivot[1]); g.restore();
+}
+function lengan(g, B, bahu, siku, t, barang) {
+  // dunia lokal: sisi kiri layar. Potongan lengan atas: paku di kanan-atas, ujung di kiri-bawah.
+  const la = B.bagian.la, lb = B.bagian.lb;
+  const pA = [la.width * .76, la.height * .36], uA = [la.width * .13, la.height * .62];
+  const pB = [lb.width * .76, lb.height * .13], uB = [lb.width * .3, lb.height * .86];
+  const diamA = Math.atan2(uA[1] - pA[1], uA[0] - pA[0]), diamB = Math.atan2(uB[1] - pB[1], uB[0] - pB[0]);
+  const arahA = D(90 + bahu), arahB = D(90 + bahu + siku);       // 90° = ke bawah; bertambah = ke kiri/atas
+  g.save();
+  const rA = arahA - diamA; g.rotate(rA); g.drawImage(la, -pA[0], -pA[1]);
+  g.translate(uA[0] - pA[0], uA[1] - pA[1]); g.rotate(-rA);
+  const rB = arahB - diamB; g.rotate(rB);
+  if (barang) { g.save(); g.translate(uB[0] - pB[0], uB[1] - pB[1]); barang(g, rB); g.restore(); }
+  g.drawImage(lb, -pB[0], -pB[1]);
+  g.save(); g.translate(0, 0); paku(g, 0, 0); g.restore();
+  g.restore();
+}
+function paku(g, x, y) { g.save(); g.shadowColor = 'transparent'; g.fillStyle = '#8a6a2c'; g.beginPath(); g.arc(x, y, 7.5, 0, 7); g.fill(); g.fillStyle = KUNINGAN; g.beginPath(); g.arc(x - 1, y - 1, 5.6, 0, 7); g.fill(); g.fillStyle = '#fff3c4'; g.beginPath(); g.arc(x - 2.4, y - 2.6, 1.8, 0, 7); g.fill(); g.restore(); }
+
+function gambarBoneka(g, o, t) {
+  const B = o.B, L = B.L, td = dua(t);
+  // pose dengan pegas
+  const a = POSE[o.poseDari] || POSE.berdiri, b = POSE[o.pose] || POSE.berdiri, k = pegas(clamp((td - o.poseT) / .42));
+  const P = a.map((v, i) => lerp(v, b[i], k));
+  const rebahK = lerp(REBAH[o.poseDari] ? 1 : 0, REBAH[o.pose] ? 1 : 0, ease(clamp((td - o.poseT) / .35)));
+  let [bL, sL, bR, sR, kL, kR, condong, turun, kpl] = P;
+  // hidup: napas, bicara, gerak khusus
+  const nafas = Math.sin(td * 2.2 + o.fase) * 1.5;
+  if (o.pose === 'lambai') sR += Math.sin(td * 9) * 28;
+  if (o.pose === 'gali') { const s = Math.sin(td * 7); bL += s * 16; bR += s * 16; condong += s * 4; }
+  if (o.pose === 'marah') { bR += Math.sin(td * 11) * 7; }
+  if (o.jalan) { const s = Math.sin(td * 9 + o.fase); kL += s * 20; kR -= s * 20; bL += s * 14; bR -= s * 14; turun -= Math.abs(s) * 8; }
+  const bic = o.bicara || 0;
+  const angguk = bic * Math.sin(td * 17 + o.fase) * 5 + kpl, loncat = bic * 7;
+  const bd = B.bagian.badan, bw = L.lebar || bd.width, bh = bd.height, bawah = L.badanBawah || 1, cx = (L.cx || .5) * bd.width;
+  g.save();
+  g.translate(o.x, o.y);
+  g.scale(o.s * (o.balik ? -1 : 1), o.s);
+  // bayangan di tanah
+  g.save(); g.shadowColor = 'transparent'; g.fillStyle = 'rgba(43,34,25,.22)'; g.beginPath(); g.ellipse(0, 6, 150 + rebahK * 130, 20, 0, 0, 7); g.fill(); g.restore();
+  const pakaiKaki = L.kaki && !o.naik, tinggiKaki = pakaiKaki ? B.bagian.kakiL.height * .86 : 0;
+  // rebah: putar seluruh boneka
+  g.translate(rebahK * 300, -rebahK * 70); g.rotate(D(-88 * rebahK));
+  
+  g.shadowColor = 'rgba(30,22,14,.38)'; g.shadowBlur = 6; g.shadowOffsetX = 5; g.shadowOffsetY = 7;
+  g.translate(0, -tinggiKaki + turun);
+  g.rotate(D(condong + (o.miring || 0)));
+  const pinggulY = -bh * (1 - bawah) - 18 * (L.kaki ? 1 : 0), atasY = -bh * bawah - (L.kaki ? 0 : 0);
+  // kaki (di belakang badan)
+  if (pakaiKaki) {
+    const kl = B.bagian.kakiL, kr = B.bagian.kakiR;
+    g.save(); g.translate(-bw * .2, -26); g.rotate(D(kL)); g.drawImage(kl, -kl.width * .78, -kl.height * .1); g.restore();
+    g.save(); g.translate(bw * .2, -26); g.rotate(D(-kR)); g.drawImage(kr, -kr.width * .22, -kr.height * .1); g.restore();
+  }
+  // badan: titik acuan = tengah bawah badan (atau garis pinggang untuk jubah panjang)
+  const by = pakaiKaki ? -bh + 8 : o.naik ? -bh * (L.kaki ? 1 : .8) : -bh;
+  // lengan kiri di belakang badan bila turun, di depan bila terangkat
+  const bahuY = by + (L.kaki ? bh * .2 : 64), bahuX = bw * .33;
+  const tangan = sisi => {
+    g.save();
+    if (sisi > 0) g.scale(-1, 1);
+    g.translate(-bahuX, bahuY);
+    const brg = sisi > 0 ? o.barangKanan : o.barangKiri;
+    lengan(g, B, (sisi > 0 ? bR : bL) + nafas * .4, sisi > 0 ? sR : sL, t, brg && (gg => brg(gg, B)));
+    g.restore();
+  };
+  if (bL < 30) tangan(-1); if (bR < 30) tangan(1);
+  g.drawImage(bd, -cx, by);
+  if (bL >= 30) tangan(-1); if (bR >= 30) tangan(1);
+  if (o.kalung) { g.save(); g.translate(0, by + bh * .1); g.rotate(D(-3)); g.fillStyle = '#9a6b3c'; g.fillRect(-190, -26, 380, 64); g.shadowColor = 'transparent'; g.strokeStyle = '#5a3b22'; g.lineWidth = 4; g.strokeRect(-190, -26, 380, 64);
+    g.strokeStyle = 'rgba(60,36,18,.45)'; g.lineWidth = 2; [-10, 8, 24].forEach(y => { g.beginPath(); g.moveTo(-182, y); g.lineTo(182, y + 4); g.stroke(); }); g.beginPath(); g.moveTo(0, -26); g.lineTo(0, 38); g.stroke(); paku(g, -160, 6); paku(g, 160, 6); g.restore(); }
+  // kepala
+  const kp = B.kepala[o.ekspresi] || B.kepala.normal, kn = B.kepala.normal;
+  g.save();
+  g.translate(0, by + 24 - loncat);
+  g.rotate(D(angguk * .5 + Math.sin(td * 1.3 + o.fase) * 1.2));
+  const hs = 1.06;
+  g.scale(hs, hs);
+  // sejajarkan semua varian kepala pada tengah-atas batok kepala
+  const kx = -kp.width / 2, ky = -kn.height * .84;
+  g.drawImage(kp, kx, ky);
+  if (B.bagian.topi) { const T = L.topi, tp = B.bagian.topi; g.save(); g.translate(0, ky + kn.height * T.y); g.scale(T.s, T.s); g.drawImage(tp, -tp.width * T.ax, -tp.height * T.ay); g.restore(); }
+  g.restore();
+  g.restore();
+  // posisi kepala di layar (untuk balon ucapan)
+  o.kepalaY = o.y - (tinggiKaki - turun + (o.naik ? -by : bh) + kn.height * .8) * o.s * (1 - rebahK * .75);
+}
+const BARANG = {
+  busur: (g, B) => { const im = B.bagian.busur; if (!im) return; g.rotate(D(8)); g.drawImage(im, -im.width * .45, -im.height * .5); },
+  panji: (g, B) => { const im = B.bagian.panji; if (!im) return; g.rotate(D(-4)); g.scale(.62, .62); g.drawImage(im, -im.width * .52, -im.height * .78); },
+  mangkuk: (g, B) => { const im = B.bagian.mangkuk; if (!im) return; g.scale(.8, .8); g.drawImage(im, -im.width * .5, -im.height * .2); },
+  cambuk: (g, B) => { const im = B.bagian.cambuk; if (!im) return; g.drawImage(im, -im.width * .2, -im.height * .85); },
+};
+
+// ---------- latar & properti (kertas potong) ----------
+const WAKTU = {
+  siang: { langit: ['#bfe0e6', '#e9f1dc'], bukit: ['#b8c98a', '#9fb873', '#86a35f'], tanah: '#cfc08a', gelap: 0 },
+  senja: { langit: ['#f0a36b', '#f7d9a6'], bukit: ['#c98a5e', '#a86e4d', '#86583f'], tanah: '#c9a070', gelap: .06 },
+  malam: { langit: ['#27324f', '#4a5578'], bukit: ['#3d4a66', '#323d57', '#283148'], tanah: '#4a4f5e', gelap: .28 },
+  studio: { langit: [KERTAS, '#e8dcc0'], bukit: [], tanah: '#e2d3b0', gelap: 0 },
+};
+function kertasLapis(g, warna, jalur) { g.save(); g.shadowColor = 'rgba(30,22,14,.3)'; g.shadowBlur = 5; g.shadowOffsetY = -4; g.fillStyle = warna; g.fill(jalur); g.restore(); }
+function bukit(seed, y0, amp, lebar) { const r = acak(seed), p = new Path2D(); p.moveTo(-200, 2200); p.lineTo(-200, y0);
+  let x = -200; while (x < lebar + 200) { const dx = 110 + r() * 150, dy = (r() - .5) * amp; p.quadraticCurveTo(x + dx / 2, y0 + dy - amp * .5 * r(), x + dx, y0 + (r() - .5) * amp * .5); x += dx; }
+  p.lineTo(lebar + 200, 2200); p.closePath(); return p; }
+function gambarLatar(g, A, S, geser) {
+  const wk = WAKTU[A.waktu] || WAKTU.siang;
+  const gr = g.createLinearGradient(0, PANEL.y, 0, PANEL.y + PANEL.h); gr.addColorStop(0, wk.langit[0]); gr.addColorStop(.6, wk.langit[1]);
+  g.fillStyle = gr; g.fillRect(PANEL.x - 300, PANEL.y - 50, PANEL.w + 600, PANEL.h + 100);
+  if (A.waktu === 'studio') { // peta kertas tua
+    g.save(); g.strokeStyle = 'rgba(43,34,25,.16)'; g.lineWidth = 2;
+    for (let i = 0; i < 9; i++) { g.beginPath(); g.moveTo(PANEL.x - 100, PANEL.y + 120 + i * 150); for (let x = 0; x <= 1200; x += 100) g.lineTo(PANEL.x - 100 + x, PANEL.y + 120 + i * 150 + Math.sin(x * .011 + i * 1.7) * 26); g.stroke(); }
+    g.restore(); return;
+  }
+  if (A.waktu === 'malam') { const r = acak(S.i * 13 + 5); g.fillStyle = '#f4ecc8'; for (let i = 0; i < 46; i++) { const x = PANEL.x + r() * PANEL.w, y = PANEL.y + r() * 560, s = 2 + r() * 3.5; g.fillRect(x, y, s, s); }
+    g.save(); g.shadowColor = 'rgba(0,0,0,.3)'; g.shadowBlur = 8; g.fillStyle = '#f6efd2'; g.beginPath(); g.arc(PANEL.x + 780 + geser * .1, PANEL.y + 210, 64, 0, 7); g.fill(); g.restore(); }
+  else { g.save(); g.shadowColor = 'rgba(0,0,0,.18)'; g.shadowBlur = 8; g.shadowOffsetY = 4; g.fillStyle = A.waktu === 'senja' ? '#f6d27a' : '#fbe9a0'; g.beginPath(); g.arc(PANEL.x + 800 + geser * .1, PANEL.y + (A.waktu === 'senja' ? 520 : 230), 78, 0, 7); g.fill(); g.restore(); }
+  wk.bukit.forEach((w, i) => { g.save(); g.translate(PANEL.x + geser * (.25 + i * .2), 0); kertasLapis(g, w, bukit(S.i * 31 + i * 7 + 3, PANEL.y + 640 + i * 105, 120 - i * 25, PANEL.w)); g.restore(); });
+  g.save(); g.translate(PANEL.x + geser, 0); kertasLapis(g, wk.tanah, bukit(S.i * 17 + 91, TANAH - 120, 22, PANEL.w)); g.restore();
+}
+const lx = x => W / 2 + x * 80, lz = z => TANAH + z * 32, ls = z => .7 * Math.max(.35, 1 + z * .04);
+function bayang(g) { g.shadowColor = 'rgba(30,22,14,.38)'; g.shadowBlur = 6; g.shadowOffsetX = 5; g.shadowOffsetY = 7; }
+const PROP = {
+  ger(g) { bayang(g); g.fillStyle = '#efe6d0'; g.beginPath(); g.moveTo(-150, 0); g.lineTo(-150, -120); g.quadraticCurveTo(0, -260, 150, -120); g.lineTo(150, 0); g.closePath(); g.fill();
+    g.shadowColor = 'transparent'; g.fillStyle = MERAH; g.fillRect(-150, -128, 300, 16); g.fillStyle = '#7a4a2a'; g.fillRect(-32, -92, 64, 92); g.strokeStyle = 'rgba(43,34,25,.35)'; g.lineWidth = 3; g.beginPath(); g.moveTo(-150, -70); g.lineTo(150, -70); g.stroke(); g.fillStyle = '#5a4a3a'; g.fillRect(-22, -214, 44, 14); },
+  api(g, t) { const f = 1 + Math.sin(dua(t) * 14) * .12; bayang(g); g.fillStyle = '#5a3b22'; g.save(); g.rotate(.3); g.fillRect(-60, -12, 120, 16); g.restore(); g.save(); g.rotate(-.3); g.fillRect(-60, -12, 120, 16); g.restore();
+    g.shadowColor = 'rgba(255,170,60,.7)'; g.shadowBlur = 40; g.shadowOffsetX = g.shadowOffsetY = 0;
+    [['#e2572b', 1], ['#f39c33', .7], ['#ffe08a', .42]].forEach(([w, s]) => { g.fillStyle = w; g.beginPath(); g.moveTo(-50 * s, -6); g.quadraticCurveTo(-58 * s, -70 * s * f, 0, -150 * s * f); g.quadraticCurveTo(58 * s, -70 * s * f, 50 * s, -6); g.closePath(); g.fill(); }); },
+  panji(g, t) { bayang(g); g.fillStyle = '#6b4a2a'; g.fillRect(-6, -420, 12, 420); g.fillStyle = '#1d1a18'; const s = Math.sin(dua(t) * 3) * 10; g.beginPath(); g.moveTo(-58, -410); g.lineTo(58, -410); for (let i = 5; i >= -5; i--) g.lineTo(i * 11 + s * (.5 + Math.abs(i) * .1), -240 + Math.abs(i) * 10 + (i % 2 ? 26 : 0)); g.closePath(); g.fill(); g.fillStyle = KUNINGAN; g.fillRect(-64, -418, 128, 12); },
+  gerobak(g) { bayang(g); g.fillStyle = '#8a6a44'; g.fillRect(-120, -110, 240, 70); g.fillStyle = '#d9cdb0'; g.beginPath(); g.moveTo(-110, -110); g.quadraticCurveTo(0, -230, 110, -110); g.closePath(); g.fill(); g.fillStyle = '#4a3622'; [-70, 70].forEach(x => { g.beginPath(); g.arc(x, -30, 44, 0, 7); g.fill(); }); g.shadowColor = 'transparent'; g.fillStyle = '#8a6a44'; [-70, 70].forEach(x => { g.beginPath(); g.arc(x, -30, 12, 0, 7); g.fill(); }); },
+  sungai(g, t) { g.save(); g.shadowColor = 'rgba(30,22,14,.3)'; g.shadowBlur = 5; g.shadowOffsetY = -3; g.fillStyle = '#7fb6c9'; g.beginPath(); g.moveTo(-1400, -30); for (let x = -1400; x <= 1400; x += 70) g.lineTo(x, -34 + Math.sin(x * .02) * 10); g.lineTo(1400, 60); g.lineTo(-1400, 60); g.closePath(); g.fill(); g.restore();
+    g.strokeStyle = '#e8f4f4'; g.lineWidth = 5; g.lineCap = 'round'; const s = (dua(t) * 40) % 140; for (let x = -1340; x < 1340; x += 140) { g.beginPath(); g.moveTo(x + s, 6); g.lineTo(x + s + 46, 6); g.stroke(); g.beginPath(); g.moveTo(x + 70 - s * .5, 34); g.lineTo(x + 100 - s * .5, 34); g.stroke(); } },
+  ikan(g, t) { bayang(g); g.rotate(Math.sin(dua(t) * 8) * .2); g.fillStyle = '#b9c4c8'; g.beginPath(); g.ellipse(0, -16, 46, 18, 0, 0, 7); g.fill(); g.beginPath(); g.moveTo(40, -16); g.lineTo(72, -36); g.lineTo(72, 4); g.closePath(); g.fill(); g.shadowColor = 'transparent'; g.fillStyle = TINTA; g.beginPath(); g.arc(-26, -20, 4, 0, 7); g.fill(); },
+  mangkuk(g) { bayang(g); g.fillStyle = '#8a5a34'; g.beginPath(); g.moveTo(-34, -34); g.quadraticCurveTo(0, 14, 34, -34); g.closePath(); g.fill(); g.fillStyle = '#5a3b22'; g.fillRect(-36, -38, 72, 8); },
+  wol(g) { PROP.gerobak(g); bayang(g); g.fillStyle = '#f3efe4'; [[-70, -150, 62], [0, -176, 74], [72, -150, 60], [-30, -120, 56], [40, -118, 56]].forEach(([x, y, rr]) => { g.beginPath(); g.arc(x, y, rr, 0, 7); g.fill(); }); },
+  tombak(g) { bayang(g); g.rotate(.12); g.fillStyle = '#6b4a2a'; g.fillRect(-5, -360, 10, 360); g.fillStyle = '#c9ccd0'; g.beginPath(); g.moveTo(0, -420); g.lineTo(16, -360); g.lineTo(-16, -360); g.closePath(); g.fill(); },
+};
+function kudaKertas(g, warna, surai, t, jalan) { // siluet kuda kertas sederhana (sementara, sampai lembar kuda ada)
+  const s = jalan ? Math.sin(dua(t) * 10) : 0; bayang(g);
+  g.fillStyle = warna;
+  [[-88, s * 18], [-58, -s * 18], [62, -s * 18], [92, s * 18]].forEach(([x, r]) => { g.save(); g.translate(x, -150); g.rotate(D(r)); g.fillRect(-13, 0, 26, 150); g.fillStyle = '#2b2219'; g.fillRect(-14, 132, 28, 18); g.restore(); g.fillStyle = warna; });
+  g.beginPath(); g.ellipse(0, -190, 140, 62, 0, 0, 7); g.fill();
+  g.save(); g.translate(-112, -214); g.rotate(D(-12 + s * 3)); g.beginPath(); g.moveTo(-20, 20); g.lineTo(-64, -128); g.lineTo(-118, -92); g.lineTo(-124, -62); g.lineTo(-74, -58); g.lineTo(22, 40); g.closePath(); g.fill();
+  g.fillStyle = surai; g.beginPath(); g.moveTo(-56, -132); g.lineTo(-30, -122); g.lineTo(16, 10); g.lineTo(-4, 14); g.closePath(); g.fill(); g.shadowColor = 'transparent'; g.fillStyle = TINTA; g.beginPath(); g.arc(-94, -92, 5, 0, 7); g.fill(); g.restore();
+  g.fillStyle = surai; g.save(); g.translate(134, -210); g.rotate(D(24 + s * 8)); g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(44, 40, 20, 130); g.quadraticCurveTo(-4, 60, -10, 8); g.closePath(); g.fill(); g.restore();
+  g.fillStyle = MERAH; g.fillRect(-46, -258, 92, 24);
+}
+
+// ---------- teks ----------
+function bungkus(g, kata, lebar) { const baris = [[]]; let x = 0; const sp = g.measureText(' ').width;
+  kata.forEach((k, i) => { const w = g.measureText(k).width; if (x + w > lebar && baris[baris.length - 1].length) { baris.push([]); x = 0; } baris[baris.length - 1].push([i, k, x, w]); x += w + sp; }); return baris; }
+function halaman(g, b, t, lebar, maksBaris) { // halaman teks yang memuat kata yang sedang diucapkan
+  const kata = b.teks.split(/\s+/), n = kata.length, k = clamp((t - b.t0) / Math.max(.01, b.t1 - b.t0));
+  let kini = Math.min(n - 1, Math.floor(k * n));
+  if (b.kata && b.kata.length === n) { kini = 0; b.kata.forEach((w, i) => { const tw = typeof w === 'number' ? w : Array.isArray(w) ? w[0] : (w.t ?? 0); if (t - b.t0 >= tw) kini = i; }); }
+  const baris = bungkus(g, kata, lebar), hal = []; for (let i = 0; i < baris.length; i += maksBaris) hal.push(baris.slice(i, i + maksBaris));
+  const h = hal.find(h => h.some(br => br.some(([i]) => i === kini))) || hal[0];
+  return { baris: h, kini };
+}
+function kotakNarasi(g, b, t, T) {
+  g.font = '700 50px "Old Standard TT", Georgia, serif';
+  const lebar = 860, { baris, kini } = halaman(g, b, t, lebar, 3), lh = 66, hgt = baris.length * lh + 56, x = (W - lebar) / 2 - 36, y = PANEL.y + PANEL.h - hgt - 46;
+  const masuk = pegas(clamp((dua(t) - b.t0) / .3));
+  g.save(); g.translate(0, (1 - masuk) * 60); g.globalAlpha = clamp((t - b.t0) / .12);
+  g.save(); g.shadowColor = 'rgba(30,22,14,.45)'; g.shadowBlur = 8; g.shadowOffsetX = 6; g.shadowOffsetY = 8; g.fillStyle = KUNING_PUCAT; g.fillRect(x, y, lebar + 72, hgt); g.restore();
+  g.strokeStyle = TINTA; g.lineWidth = 5; g.strokeRect(x, y, lebar + 72, hgt);
+  if (T && T.nama) { g.font = '34px "Lilita One", sans-serif'; g.textBaseline = 'middle'; g.textAlign = 'left'; const nw = g.measureText(T.nama).width + 36; g.fillStyle = T.warna || MERAH; g.fillRect(x + 24, y - 30, nw, 44); g.strokeRect(x + 24, y - 30, nw, 44); g.fillStyle = '#fff'; g.fillText(T.nama, x + 42, y - 6); g.font = '700 50px "Old Standard TT", Georgia, serif'; }
+  g.textBaseline = 'middle'; g.textAlign = 'left';
+  baris.forEach((br, r) => br.forEach(([i, k, kx, w]) => { g.fillStyle = i === kini ? MERAH : i < kini ? TINTA : 'rgba(43,34,25,.42)'; g.fillText(k, x + 36 + kx, y + 28 + lh * (r + .5)); }));
+  g.restore();
+}
+function balon(g, b, t, o, T) {
+  g.font = '700 50px "Comic Neue", "Comic Sans MS", sans-serif';
+  const lebar = 700, { baris, kini } = halaman(g, b, t, lebar, 3), lh = 62;
+  const bw = Math.max(...baris.map(br => br[br.length - 1][2] + br[br.length - 1][3])) + 76, bh = baris.length * lh + 50;
+  const ax = o ? o.x : W / 2, ay = o ? o.kepalaY : 900;
+  let x = clamp(ax - bw / 2, PANEL.x + 22, PANEL.x + PANEL.w - bw - 22), y = Math.max(PANEL.y + 130, ay - bh - 70);
+  const masuk = pegas(clamp((dua(t) - b.t0) / .28));
+  g.save(); g.translate(ax, ay); g.scale(masuk, masuk); g.translate(-ax, -ay);
+  const jalur = new Path2D(); jalur.roundRect(x, y, bw, bh, 34);
+  const ekor = new Path2D(), ex = clamp(ax, x + 60, x + bw - 60); ekor.moveTo(ex - 26, y + bh - 4); ekor.lineTo(ax + (ax < W / 2 ? 14 : -14), Math.max(y + bh + 30, ay - 14)); ekor.lineTo(ex + 26, y + bh - 4); ekor.closePath();
+  g.save(); g.shadowColor = 'rgba(30,22,14,.4)'; g.shadowBlur = 8; g.shadowOffsetX = 6; g.shadowOffsetY = 8; g.fillStyle = '#fffdf4'; g.fill(jalur); g.restore();
+  g.strokeStyle = TINTA; g.lineWidth = 5; g.lineJoin = 'round'; g.stroke(jalur); g.fillStyle = '#fffdf4'; g.fill(ekor); g.stroke(ekor); g.fillRect(ex - 23, y + bh - 9, 46, 8);
+  g.textBaseline = 'middle'; g.textAlign = 'left';
+  baris.forEach((br, r) => br.forEach(([i, k, kx]) => { g.fillStyle = i === kini ? MERAH : TINTA; g.fillText(k, x + 38 + kx, y + 25 + lh * (r + .5)); }));
+  if (T && T.nama) { g.font = '34px "Lilita One", sans-serif'; const nw = g.measureText(T.nama).width + 36; g.fillStyle = T.warna || MERAH; g.save(); g.translate(x + 26, y - 6); g.rotate(-.03); g.fillRect(0, -30, nw, 44); g.strokeStyle = TINTA; g.lineWidth = 4; g.strokeRect(0, -30, nw, 44); g.fillStyle = '#fff'; g.fillText(T.nama, 18, -6); g.restore(); }
+  g.restore();
+}
+function teksTinta(g, s, x, y, isi, tepi, lw) { g.lineJoin = 'round'; g.lineWidth = lw; g.strokeStyle = tepi; g.strokeText(s, x, y); g.fillStyle = isi; g.fillText(s, x, y); }
+
+// ---------- muat timeline ----------
+let EP = null, ADEGAN = [];
+window.muat = async (ep) => {
+  EP = ep; ADEGAN = []; let t0 = 0;
+  await document.fonts.load('40px "Lilita One"').catch(() => {}); await document.fonts.load('700 40px "Comic Neue"').catch(() => {});
+  await document.fonts.load('700 40px "Old Standard TT"').catch(() => {}); await document.fonts.load('40px "IM Fell English SC"').catch(() => {});
+  for (let i = 0; i < ep.adegan.length; i++) {
+    const A = ep.adegan[i], S = { A, i, t0, dur: A.durasi, aktor: {}, kuda: {} };
+    (A.kuda || []).forEach(k => S.kuda[k.id] = { def: k });
+    for (const a of (A.aktor || [])) {
+      const B = await muatBoneka(a.tokoh); if (!B) continue;
+      const rupa = (ep.tokoh[a.tokoh] || {}).rupa || {};
+      S.aktor[a.id] = { def: a, B, fase: (i * 7 + Object.keys(S.aktor).length * 2.3) % 6.28, skala: (B.L.skala || 1) * (a.tokoh === 'adik' ? .78 : 1), busur: !!(rupa.busur || (a.rupa || {}).busur), kalung: !!(a.rupa || {}).kalung };
+    }
+    ADEGAN.push(S); t0 += A.durasi;
+  }
+  return ADEGAN.length;
+};
+function posisiGerak(gerak, k) { if (!gerak || !gerak.length) return null; if (k <= gerak[0][0]) return [gerak[0][1], gerak[0][2], false];
+  for (let i = 0; i < gerak.length - 1; i++) { const [a, x0, z0] = gerak[i], [b, x1, z1] = gerak[i + 1]; if (k <= b) { const u = (k - a) / (b - a); return [lerp(x0, x1, u), lerp(z0, z1, u), true]; } }
+  const g = gerak[gerak.length - 1]; return [g[1], g[2], false]; }
+
+function gambarPanel(g, S, t, tr) {
+  const A = S.A, k = clamp(tr / S.dur), C = A.kamera || {};
+  const dari = C.dari || [0, 4, 16], ke = C.ke || dari, lihat = C.lihat || [0, 2.5, 0], lihat2 = C.lihat_ke || lihat;
+  const xs = (A.aktor || []).filter(a => !a.naik && (a.pos || [0, 0])[1] > -5 && !a.gerak).map(a => (a.pos || [0, 0])[0]);
+  const rentang = xs.length ? Math.max(...xs) - Math.min(...xs) : 8, tengah = xs.length ? (Math.max(...xs) + Math.min(...xs)) / 2 : 0;
+  const pas = xs.length ? clamp(820 / (rentang * 80 + 330), 1, 1.3) : 1;
+  const zoom = pas * lerp(1, clamp(dari[2] / Math.max(4, ke[2]), .95, 1.15), ease(k)) * (1 + .02 * k);
+  const fokusX = xs.length ? tengah * 2 * (pas > 1.02 ? 1 : .5) + (lerp(lihat[0], lihat2[0], ease(k)) - lihat[0]) * .5 : lerp(lihat[0], lihat2[0], ease(k)) + lerp(dari[0], ke[0], ease(k)) * .25;
+  const goyang = C.goyang ? Math.sin(dua(t) * 37) * C.goyang * 60 : 0;
+  g.save(); g.beginPath(); g.rect(PANEL.x, PANEL.y, PANEL.w, PANEL.h); g.clip();
+  const geser = -fokusX * 30;
+  gambarLatar(g, A, S, geser);
+  g.translate(W / 2 + goyang, TANAH - 260); g.scale(zoom, zoom); g.translate(-W / 2 - fokusX * 40, -(TANAH - 260));
+  // status aktor
+  const daftar = [];
+  (A.props || []).forEach(([jenis, x, z, rot]) => daftar.push({ z, gambar: () => { if (!PROP[jenis]) return; g.save(); g.translate(lx(x), lz(z)); const s = ls(z) * 1.25; g.scale(s, s); PROP[jenis](g, t); g.restore(); } }));
+  Object.values(S.kuda).forEach(K => { const p = posisiGerak(K.def.gerak, k), pos = p ? [p[0], p[1]] : (K.def.pos || [0, 0]); K.x = pos[0]; K.z = pos[1]; K.jalan = !!(p && p[2]);
+    daftar.push({ z: K.z - .01, gambar: () => { g.save(); g.translate(lx(K.x), lz(K.z)); const s = ls(K.z) * 1.4; g.scale((K.def.rot || 0) > 0 ? -s : s, s); kudaKertas(g, K.def.warna || '#7a4a2a', K.def.surai || '#2b2219', t, K.jalan); g.restore(); } }); });
+  Object.entries(S.aktor).forEach(([id, o]) => {
+    const d = o.def; o.ekspresi = d.ekspresi || 'normal'; o.pose = o.poseDari = d.naik ? 'tunggang' : (d.pose || 'berdiri'); o.poseT = -9;
+    (A.aksi || []).forEach(([w, siapa, jenis, nilai]) => { if (siapa !== id || tr < w) return; if (jenis === 'ekspresi') o.ekspresi = nilai; if (jenis === 'pose' && nilai !== o.pose) { o.poseDari = o.pose; o.pose = nilai; o.poseT = S.t0 + w; } });
+    let x, z, jalan = false, naikY = 0;
+    if (d.naik && S.kuda[d.naik]) { const K = S.kuda[d.naik]; x = K.x; z = K.z + .02; naikY = 236 * ls(z) * 1.4; jalan = false; o.naik = true; o.naikJalan = K.jalan; }
+    else { const p = posisiGerak(d.gerak, k); [x, z] = p ? [p[0], p[1]] : (d.pos || [0, 0]); jalan = !!(p && p[2]); }
+    const b = EP.baris.find(b => b.aktor === id && t >= b.t0 && t <= b.t1 && b.t0 >= S.t0 - .01 && b.t0 < S.t0 + S.dur);
+    o.bicara = b ? (b.env[Math.floor((t - b.t0) * 30)] || 0) : 0;
+    if (b && b.ekspresi) o.ekspresi = b.ekspresi;
+    o.x = lx(x); o.y = lz(z) - naikY - (d.naik && o.naikJalan ? Math.abs(Math.sin(dua(t) * 10)) * 8 : 0); o.s = ls(z) * o.skala * ((EP.tokoh[d.tokoh].rupa || {}).skala && !o.B.L.skala ? 1 : 1);
+    o.jalan = jalan; o.balik = (d.rot || 0) < -100 || (d.rot || 0) > 100;
+    o.barangKanan = o.pose === 'panji' ? BARANG.panji : o.pose === 'minum' ? BARANG.mangkuk : (o.pose === 'marah' && o.B.bagian.cambuk) ? BARANG.cambuk : null;
+    o.barangKiri = (o.busur || o.pose === 'panah') && o.B.bagian.busur ? BARANG.busur : null;
+    daftar.push({ z, gambar: () => gambarBoneka(g, o, t) });
+  });
+  daftar.sort((a, b) => a.z - b.z).forEach(d => d.gambar());
+  // ubah posisi kepala ke koordinat layar (setelah zoom) untuk balon
+  Object.values(S.aktor).forEach(o => { o.layarX = (o.x - W / 2 - fokusX * 40) * zoom + W / 2 + goyang; o.layarY = (o.kepalaY - (TANAH - 260)) * zoom + TANAH - 260; });
+  g.restore();
+  const wk = WAKTU[A.waktu] || WAKTU.siang;
+  if (wk.gelap) { g.fillStyle = `rgba(20,24,50,${wk.gelap})`; g.fillRect(PANEL.x, PANEL.y, PANEL.w, PANEL.h); }
+}
+
+window.gambar = (t, kualitas = .88) => {
+  const g = ctx; let S = ADEGAN[ADEGAN.length - 1]; for (const s of ADEGAN) if (t < s.t0 + s.dur) { S = s; break; }
+  const A = S.A, tr = t - S.t0;
+  g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.shadowColor = 'transparent'; g.filter = 'none';
+  // meja + halaman
+  g.fillStyle = MEJA; g.fillRect(0, 0, W, H);
+  g.save(); g.shadowColor = 'rgba(0,0,0,.45)'; g.shadowBlur = 24; g.shadowOffsetY = 10; g.fillStyle = KERTAS; g.fillRect(16, 26, W - 32, H - 52); g.restore();
+  // kepala halaman
+  g.textAlign = 'left'; g.textBaseline = 'middle'; g.font = '52px "IM Fell English SC", Georgia, serif'; g.fillStyle = TINTA; g.fillText((EP.serial || '').toUpperCase(), 52, 100);
+  g.textAlign = 'right'; g.font = '40px "Lilita One", sans-serif'; g.fillStyle = MERAH; g.fillText('EPISODE ' + EP.episode, W - 52, 100);
+  g.strokeStyle = TINTA; g.lineWidth = 3; g.beginPath(); g.moveTo(52, 146); g.lineTo(W - 52, 146); g.stroke(); g.lineWidth = 1.5; g.beginPath(); g.moveTo(52, 154); g.lineTo(W - 52, 154); g.stroke();
+  // panel masuk dengan geseran (tanpa dissolve)
+  const masuk = (A.fade_masuk === false && S.i === 0) ? 1 : pegas(clamp(dua(tr) / .4));
+  g.save(); g.translate((1 - masuk) * (S.i % 2 ? -1 : 1) * 1100, 0);
+  gambarPanel(g, S, t, tr);
+  g.strokeStyle = TINTA; g.lineWidth = 9; g.strokeRect(PANEL.x, PANEL.y, PANEL.w, PANEL.h);
+  // label adegan: pita kertas
+  if (A.label) { g.font = '40px "Lilita One", sans-serif'; g.textAlign = 'left'; const w = g.measureText(A.label).width + 56;
+    g.save(); g.translate(PANEL.x - 8, PANEL.y + 34); g.rotate(-.02); g.shadowColor = 'rgba(30,22,14,.4)'; g.shadowBlur = 6; g.shadowOffsetX = 4; g.shadowOffsetY = 6; g.fillStyle = MERAH; g.fillRect(0, 0, w, 64); g.shadowColor = 'transparent'; g.strokeStyle = TINTA; g.lineWidth = 4; g.strokeRect(0, 0, w, 64); g.fillStyle = '#fff8e6'; g.fillText(A.label, 28, 34); g.restore(); }
+  // kartu fakta: catatan kertas ditempel
+  (A.kartu || []).forEach(([mulai, teks], i) => { const kk = pegas(clamp((dua(tr) - mulai * S.dur) / .35)); if (tr < mulai * S.dur) return;
+    g.save(); g.translate(W / 2, PANEL.y + 190 + i * 168); g.rotate(((i % 2) ? .018 : -.022)); g.scale(lerp(1.5, 1, kk), lerp(1.5, 1, kk)); g.globalAlpha = clamp(kk * 2);
+    g.shadowColor = 'rgba(30,22,14,.45)'; g.shadowBlur = 8; g.shadowOffsetX = 6; g.shadowOffsetY = 8; g.fillStyle = '#fffaf0'; g.fillRect(-440, -64, 880, 132); g.shadowColor = 'transparent'; g.strokeStyle = TINTA; g.lineWidth = 4; g.strokeRect(-440, -64, 880, 132);
+    paku(g, -410, -36); g.font = '700 40px "Old Standard TT", Georgia, serif'; g.textAlign = 'center'; g.fillStyle = TINTA;
+    const kata = teks.split(' '), br = bungkus(g, kata, 780); br.slice(0, 2).forEach((b, r, arr) => g.fillText(b.map(x => x[1]).join(' '), 0, (r - (arr.length - 1) / 2) * 50 + 2)); g.restore(); });
+  g.restore();
+  // teks besar (ditempel keras)
+  if (A.teks_besar && tr < (A.teks_besar_durasi || 3.2)) { const d = A.teks_besar_durasi || 3.2, kk = pegas(clamp(dua(tr) / .32)), a = clamp((d - tr) / .15);
+    g.save(); g.globalAlpha = a; g.translate(W / 2, PANEL.y + PANEL.h - 230); g.rotate(-.04); g.scale(lerp(2.2, 1, kk), lerp(2.2, 1, kk)); g.font = '124px "Lilita One", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    A.teks_besar.split('\n').forEach((b, i, arr) => teksTinta(g, b, 0, (i - (arr.length - 1) / 2) * 136, '#ffd76a', TINTA, 22)); g.restore(); }
+  // narasi / ucapan
+  const b = EP.baris.find(b => t >= b.t0 - .02 && t <= b.t1 + .12 && b.t0 >= S.t0 - .01);
+  if (b) { const o = b.aktor && S.aktor[b.aktor];
+    if (b.tokoh === 'narator' || !EP.tokoh[b.tokoh] || !o) kotakNarasi(g, b, t, b.tokoh !== 'narator' && EP.tokoh[b.tokoh] && !PERAN[b.tokoh] ? EP.tokoh[b.tokoh] : null);
+    else if (o) balon(g, b, t, { x: clamp(o.layarX, PANEL.x + 80, PANEL.x + PANEL.w - 80), kepalaY: clamp(o.layarY, PANEL.y + 420, PANEL.y + PANEL.h - 300) }, EP.tokoh[b.tokoh]);
+    else balon(g, b, t, null, EP.tokoh[b.tokoh]); }
+  // kartu episode berikutnya
+  if (A.kartu_akhir) { const kk = pegas(clamp((dua(tr) - A.kartu_akhir.mulai * S.dur) / .4)); if (tr >= A.kartu_akhir.mulai * S.dur) {
+    g.save(); g.translate(W / 2, 980); g.rotate(-.015); g.scale(lerp(1.6, 1, kk), lerp(1.6, 1, kk)); g.shadowColor = 'rgba(30,22,14,.5)'; g.shadowBlur = 12; g.shadowOffsetX = 8; g.shadowOffsetY = 12; g.fillStyle = TINTA; g.fillRect(-460, -230, 920, 460); g.shadowColor = 'transparent'; g.strokeStyle = KUNINGAN; g.lineWidth = 6; g.strokeRect(-440, -210, 880, 420);
+    g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '44px "IM Fell English SC", Georgia, serif'; g.fillStyle = KUNINGAN; g.fillText(A.kartu_akhir.atas, 0, -150);
+    g.font = '86px "Lilita One", sans-serif'; const lj = Math.max(...A.kartu_akhir.judul.split('\n').map(x => g.measureText(x).width)); if (lj > 820) g.font = Math.floor(86 * 820 / lj) + 'px "Lilita One", sans-serif'; A.kartu_akhir.judul.split('\n').forEach((s, i, arr) => teksTinta(g, s, 0, -40 + (i - (arr.length - 1) / 2) * 96 + 20, '#fff8e6', MERAH, 10));
+    g.font = '700 36px "Old Standard TT", Georgia, serif'; g.fillStyle = '#f3e3cf'; g.fillText(A.kartu_akhir.bawah || '', 0, 160); g.restore(); } }
+  // nomor halaman + butir kertas
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = 'italic 34px "Old Standard TT", Georgia, serif'; g.fillStyle = 'rgba(43,34,25,.7)'; g.fillText('— ' + (S.i + 1) + ' —', W / 2, PANEL.y + PANEL.h + 62);
+  g.save(); g.globalCompositeOperation = 'multiply'; g.globalAlpha = .5; g.imageSmoothingEnabled = true; g.drawImage(butir, 0, 0, W, H); g.restore();
+  return cv.toDataURL('image/jpeg', kualitas);
+};
+window.siapPanggung = true;
+</script>
+</body>
+</html>

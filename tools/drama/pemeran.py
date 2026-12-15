@@ -22,4 +22,6 @@ GEMINI = {
     "begter": _g("Fenrir", "sebagai remaja laki-laki yang sombong dan suka memerintah"),
     "belgutei": _g("Iapetus", "sebagai remaja laki-laki yang ikut-ikutan kakaknya"),
     "qasar": _g("Achird", "sebagai anak laki-laki yang berani dan cepat marah"),
+    "sorqan": _g("Sadaltager", "sebagai laki-laki paruh baya yang baik hati, berbicara pelan dan hati-hati"),
+    "pengikut": _g("Orus", "sebagai prajurit yang kasar dan tidak sabar"),
 }

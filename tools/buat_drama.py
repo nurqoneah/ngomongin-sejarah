@@ -149,10 +149,16 @@ def main():
     ap.add_argument("folder", type=Path)
     ap.add_argument("--pratinjau", type=float, nargs="*", default=None)
     ap.add_argument("--fps", type=int, default=FPS)
+    ap.add_argument("--draf", action="store_true", help="suara sementara (edge-tts) untuk cek gambar tanpa memakai kuota Gemini; hasil diberi akhiran -draf")
+    ap.add_argument("--gaya", choices=["clay", "komik"], default=None, help="panggung: clay (3D) atau komik (boneka kertas); bawaan dari GAYA di episode.py")
     a = ap.parse_args()
     folder = a.folder.resolve()
     ep = muat(folder)
+    gaya = a.gaya or getattr(ep, "GAYA", "clay")
+    panggung = (ROOT / "tools" / "komik" / "panggung.html").as_uri() if gaya == "komik" else PANGGUNG
     tokoh, pelaf = ep.TOKOH, getattr(ep, "PELAFALAN", {})
+    if a.draf:
+        tokoh = {k: {**{x: y for x, y in v.items() if x not in ("mesin", "gaya")}, "suara": "id-ID-ArdiNeural", "laju": "+10%"} for k, v in tokoh.items()}
     out_dir = folder / "shorts"
     cache = out_dir / "_cache"
     cache.mkdir(parents=True, exist_ok=True)
@@ -237,6 +243,10 @@ def main():
 
     # 3. gambar
     nama = getattr(ep, "NAMA_FILE", folder.name)
+    if a.draf:
+        nama += "-draf"
+    if gaya != getattr(ep, "GAYA", "clay"):
+        nama += f"-{gaya}"      # versi pembanding: jangan menimpa video utama
     mp4 = out_dir / f"{nama}.mp4"
     with sync_playwright() as p:
         br = p.chromium.launch(channel="msedge", headless=True,
@@ -245,13 +255,13 @@ def main():
         pg = br.new_page(viewport={"width": 1080, "height": 1920})
         pg.on("console", lambda m: m.type == "error" and print("  [browser]", m.text))
         pg.on("pageerror", lambda e: print("  [browser error]", e))
-        pg.goto(PANGGUNG)
+        pg.goto(panggung)
         pg.wait_for_function("window.siapPanggung === true", timeout=60000)
         pg.evaluate("tl => muat(tl)", timeline)
         if a.pratinjau is not None:
             for s in a.pratinjau:
                 data = pg.evaluate(f"gambar({s}, .92)")
-                f = folder / f"pratinjau-{s:05.1f}.jpg"
+                f = folder / f"pratinjau-{'komik-' if gaya == 'komik' else ''}{s:05.1f}.jpg"
                 f.write_bytes(base64.b64decode(data.split(",", 1)[1]))
                 print("  ", f.name)
             br.close()
