@@ -331,7 +331,7 @@ window.gambar = (t, kualitas = .88) => {
   g.save(); g.shadowColor = 'rgba(0,0,0,.45)'; g.shadowBlur = 24; g.shadowOffsetY = 10; g.fillStyle = KERTAS; g.fillRect(16, 26, W - 32, H - 52); g.restore();
   // kepala halaman
   g.textAlign = 'left'; g.textBaseline = 'middle'; g.font = '52px "IM Fell English SC", Georgia, serif'; g.fillStyle = TINTA; g.fillText((EP.serial || '').toUpperCase(), 52, 100);
-  g.textAlign = 'right'; g.font = '40px "Lilita One", sans-serif'; g.fillStyle = MERAH; g.fillText('EPISODE ' + EP.episode, W - 52, 100);
+  g.textAlign = 'right'; g.font = '40px "Lilita One", sans-serif'; g.fillStyle = MERAH; g.fillText(typeof EP.episode === 'number' ? 'EPISODE ' + EP.episode : String(EP.episode), W - 52, 100);
   g.strokeStyle = TINTA; g.lineWidth = 3; g.beginPath(); g.moveTo(52, 146); g.lineTo(W - 52, 146); g.stroke(); g.lineWidth = 1.5; g.beginPath(); g.moveTo(52, 154); g.lineTo(W - 52, 154); g.stroke();
   // panel masuk dengan geseran (tanpa dissolve)
   const masuk = (A.fade_masuk === false && S.i === 0) ? 1 : pegas(clamp(dua(tr) / .4));

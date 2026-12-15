@@ -27,4 +27,7 @@ window.PERAN = {
   pengikut: ['targutai', 'saturate(.3) brightness(.9)'],
   sorqan: ['yesugei', 'hue-rotate(40deg) saturate(.75) brightness(.95)'], penjaga: ['begter', 'hue-rotate(180deg) saturate(.7)'],
   chimbai: ['begter', 'hue-rotate(90deg)'],
+  // SEMENTARA (kisah Manzikert): pinjam boneka Mongol sampai lembar alp-arslan / romanos / prajurit jadi
+  alp: ['yesugei', 'saturate(.12) brightness(1.55)'], romanos: ['targutai', 'hue-rotate(280deg) saturate(2.2) brightness(1.15)'],
+  doukas: ['targutai', 'saturate(.2)'], seljuk: ['yesugei', 'hue-rotate(170deg) saturate(.9)'], bizantium: ['targutai', 'hue-rotate(350deg) saturate(2.4) brightness(1.1)'],
 };

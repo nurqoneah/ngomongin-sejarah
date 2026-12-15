@@ -171,11 +171,60 @@ def main():
         aktor_dari_tokoh = {x["tokoh"]: x["id"] for x in A.get("aktor", [])}
         tr = A.get("jeda_awal", .35)
         baris_t = []
+        # mode dongeng: satu rekaman utuh per adegan (narator membacakan semuanya) -> tidak patah-patah
+        irisan = None
+        if getattr(ep, "SUARA", "baris") == "adegan" and A.get("baris"):
+            TN = tokoh["narator"]
+            semua = " ".join(ucapan(b[1], pelaf) for b in A["baris"])
+            gem = TN.get("mesin") == "gemini"
+            sidik = hashlib.sha1(json.dumps([semua, TN["suara"], TN.get("laju"), TN.get("nada"), TN.get("gaya"), gem, "adegan"]).encode()).hexdigest()[:12]
+            f_adegan = cache / f"{sidik}.{'wav' if gem else 'mp3'}"
+            if not f_adegan.exists():
+                print(f"  TTS adegan {ai + 1}: {semua[:60]}")
+                if gem:
+                    tts_gemini(semua, TN, None, f_adegan)
+                else:
+                    for coba in range(10):
+                        try:
+                            asyncio.run(tts(semua, TN["suara"], TN.get("laju", "+0%"), TN.get("nada", "+0Hz"), f_adegan)); break
+                        except edge_tts.exceptions.NoAudioReceived:
+                            if coba == 9:
+                                raise
+                            time.sleep(2 + coba * 2)
+            pcm_a = ke_pcm(f_adegan)
+            # batas antarbaris: proporsi jumlah huruf, digeser ke titik paling sunyi di sekitarnya
+            bobot = np.cumsum([len(ucapan(b[1], pelaf)) + 8 for b in A["baris"]]).astype(float)
+            batas = [0]
+            jendela, langkah = int(.7 * SR), int(.02 * SR)
+            for x in bobot[:-1] / bobot[-1]:
+                c = int(x * len(pcm_a)); lo, hi = max(batas[-1] + langkah, c - jendela), min(len(pcm_a) - langkah, c + jendela)
+                kand = range(lo, hi, langkah)
+                batas.append(min(kand, key=lambda i: float(np.mean(np.abs(pcm_a[i:i + 4 * langkah]))) + abs(i - c) / len(pcm_a)) + 2 * langkah if len(kand) else c)
+            batas.append(len(pcm_a))
+            irisan = [pcm_a[batas[i]:batas[i + 1]] for i in range(len(A["baris"]))]
         for bi, b in enumerate(A.get("baris", [])):
             siapa, teks = b[0], b[1]
             ekspresi = b[2] if len(b) > 2 else None
             T = tokoh[siapa]
             ucap = ucapan(teks, pelaf)
+            if irisan is not None:
+                pcm = irisan[bi]; d = len(pcm) / SR
+                kk, bb, tt = teks.split(), [len(k) + 2 for k in teks.split()], 0.0
+                kata = []
+                for w in bb:
+                    kata.append(round(tt, 3)); tt += d * w / sum(bb)
+                env = []
+                for f in range(int(d * FPS) + 1):
+                    sg = pcm[int(f * SR / FPS):int((f + 1) * SR / FPS)]
+                    env.append(float(np.sqrt(np.mean(sg ** 2))) if len(sg) else 0.0)
+                mx = max(env) or 1
+                env = [round(e / mx, 3) for e in env]
+                baris_t.append(tr)
+                semua_baris.append({"t0": round(t + tr, 3), "t1": round(t + tr + d, 3), "tokoh": siapa, "teks": teks,
+                                    "aktor": aktor_dari_tokoh.get(siapa), "ekspresi": ekspresi, "kata": kata, "env": env})
+                potongan.append((t + tr, pcm))
+                tr += d
+                continue
             gemini = T.get("mesin") == "gemini"
             sidik = hashlib.sha1(json.dumps([ucap, T["suara"], T.get("laju", "+0%"), T.get("nada", "+0Hz")]
                                             + ([T.get("gaya"), b[2] if len(b) > 2 else None, "gemini"] if gemini else [])).encode()).hexdigest()[:12]
