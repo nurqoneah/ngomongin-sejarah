@@ -52,6 +52,35 @@ async def tts(teks, suara, laju, nada, mp3: Path):
     return kata
 
 
+RASA = {"marah": "dengan marah dan keras", "sedih": "dengan sedih, suara bergetar", "takut": "dengan takut dan gugup",
+        "sakit": "dengan lemah dan kesakitan, terputus-putus", "tekad": "dengan tegas dan penuh tekad",
+        "senyum": "dengan hangat dan ramah", "kaget": "dengan terkejut"}
+
+
+def tts_gemini(teks, T, ekspresi, wav: Path):
+    """Suara Gemini TTS (GEMINI_API_KEY di .env). Tidak ada waktu per kata -> dibagi rata menurut panjang kata."""
+    sys.path.insert(0, str(ROOT / "tools" / "drama"))
+    import uji_suara_gemini as g
+    gaya = "Ucapkan dalam bahasa Indonesia " + T.get("gaya", "dengan natural")
+    if ekspresi in RASA:
+        gaya += ", " + RASA[ekspresi]
+    try:
+        data = g.tts(g.env()["GEMINI_API_KEY"], teks, T["suara"], gaya, T.get("model", g.MODEL))
+    except SystemExit as e:
+        if "429" in str(e) and T.get("model") is None:  # kuota model utama habis -> coba model lite
+            data = g.tts(g.env()["GEMINI_API_KEY"], teks, T["suara"], gaya, "gemini-3.8-flash-lite-tts")
+        else:
+            raise
+    wav.write_bytes(data)
+    pcm = ke_pcm(wav)
+    d, kata_ = len(pcm) / SR, teks.split()
+    bobot = [len(k) + 2 for k in kata_]
+    t, hasil = 0.0, []
+    for w in bobot:
+        hasil.append(round(t, 3)); t += d * w / sum(bobot)
+    return hasil
+
+
 def ke_pcm(mp3: Path) -> np.ndarray:
     raw = subprocess.run([FFMPEG, "-v", "error", "-i", str(mp3), "-f", "s16le", "-ac", "1", "-ar", str(SR), "-"],
                          capture_output=True, check=True).stdout
@@ -141,18 +170,23 @@ def main():
             ekspresi = b[2] if len(b) > 2 else None
             T = tokoh[siapa]
             ucap = ucapan(teks, pelaf)
-            sidik = hashlib.sha1(json.dumps([ucap, T["suara"], T.get("laju", "+0%"), T.get("nada", "+0Hz")]).encode()).hexdigest()[:12]
-            mp3, js = cache / f"{sidik}.mp3", cache / f"{sidik}.json"
+            gemini = T.get("mesin") == "gemini"
+            sidik = hashlib.sha1(json.dumps([ucap, T["suara"], T.get("laju", "+0%"), T.get("nada", "+0Hz")]
+                                            + ([T.get("gaya"), b[2] if len(b) > 2 else None, "gemini"] if gemini else [])).encode()).hexdigest()[:12]
+            mp3, js = cache / f"{sidik}.{'wav' if gemini else 'mp3'}", cache / f"{sidik}.json"
             if not mp3.exists() or not js.exists():
                 print(f"  TTS  [{siapa}] {teks[:50]}")
-                for coba in range(10):
-                    try:
-                        kata = asyncio.run(tts(ucap, T["suara"], T.get("laju", "+0%"), T.get("nada", "+0Hz"), mp3))
-                        break
-                    except edge_tts.exceptions.NoAudioReceived:
-                        if coba == 9:
-                            raise
-                        time.sleep(2 + coba * 2)
+                if gemini:
+                    kata = tts_gemini(ucap, T, ekspresi, mp3)
+                else:
+                    for coba in range(10):
+                        try:
+                            kata = asyncio.run(tts(ucap, T["suara"], T.get("laju", "+0%"), T.get("nada", "+0Hz"), mp3))
+                            break
+                        except edge_tts.exceptions.NoAudioReceived:
+                            if coba == 9:
+                                raise
+                            time.sleep(2 + coba * 2)
                 js.write_text(json.dumps(kata), encoding="utf-8")
             kata = json.loads(js.read_text(encoding="utf-8"))
             pcm = ke_pcm(mp3)
