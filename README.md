@@ -65,6 +65,7 @@ Konten sejarah yang diceritain dengan gaya ngobrol santai, pakai narasi suara Ba
 | 059 | [Orang Terkaya se-Asia Tenggara Dulu Orang Semarang: Oei Tiong Ham, Raja Gula yang Hartanya Disita Negara (1866–1961)](konten/059-oei-tiong-ham-raja-gula/naskah.md) | Shorts 9:16 ✅ |
 | 060 | [Sawit Kita Berawal dari Empat Pohon: Bibit di Kebun Raya Bogor, Tanaman Hias di Deli, sampai Produsen Terbesar Dunia (1848–sekarang)](konten/060-sawit-empat-pohon-bogor/naskah.md) | Shorts 9:16 ✅ |
 | 061 | [Stasiun Kereta Pertama Kita Sekarang Amblas: Stasiun Samarang NIS & Jalur Semarang–Tanggung (1864–1914–sekarang)](konten/061-stasiun-pertama-amblas-semarang/naskah.md) | Shorts 9:16 ✅ |
+| 062 | [Dulu Ada yang Nonton Bioskop dari Belakang Layar: Bioskop Pertama di Tanah Abang, "Kelas Kambing" & Bung Karno (1900–1926)](konten/062-bioskop-pertama-belakang-layar/naskah.md) | Shorts 9:16 ✅ |
 
 ## Struktur
 
