@@ -1,0 +1,20 @@
+{
+  "youtube": {
+    "video_id": "0aO_HXQPGHk",
+    "url": "https://youtube.com/shorts/0aO_HXQPGHk",
+    "status": "private",
+    "jadwal": null,
+    "waktu_upload": "2026-12-17T09:03:25+07:00"
+  },
+  "facebook": {
+    "video_id": "2182822182323986",
+    "status": "draft",
+    "waktu": "2026-12-17T09:03:46",
+    "studio": "https://business.facebook.com/latest/content_management"
+  },
+  "instagram": {
+    "media_id": "18134052187893371",
+    "permalink": "https://www.instagram.com/reel/DhCEBRDv8v3/",
+    "waktu": "2026-12-17T02:05:09+0000"
+  }
+}
