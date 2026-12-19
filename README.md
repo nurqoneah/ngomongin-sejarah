@@ -67,6 +67,7 @@ Konten sejarah yang diceritain dengan gaya ngobrol santai, pakai narasi suara Ba
 | 061 | [Stasiun Kereta Pertama Kita Sekarang Amblas: Stasiun Samarang NIS & Jalur Semarang–Tanggung (1864–1914–sekarang)](konten/061-stasiun-pertama-amblas-semarang/naskah.md) | Shorts 9:16 ✅ |
 | 062 | [Dulu Ada yang Nonton Bioskop dari Belakang Layar: Bioskop Pertama di Tanah Abang, "Kelas Kambing" & Bung Karno (1900–1926)](konten/062-bioskop-pertama-belakang-layar/naskah.md) | Shorts 9:16 ✅ |
 | 063 | [THR Pertama Itu Utang: dari "Persekot" Pamong Praja, Mogok Buruh 1952, sampai Nama THR yang Baru Resmi 1994 (1951–2016)](konten/063-thr-pertama-itu-utang/naskah.md) | Shorts 9:16 ✅ |
+| 064 | [Indonesia Pernah Dipimpin dari Hutan: PDRI, Telegram yang Nggak Pernah Sampai & Asal-usul Hari Bela Negara (1948–1949)](konten/064-pdri-dipimpin-dari-hutan/naskah.md) | Shorts 9:16 ✅ |
 
 ## Struktur
 
