@@ -68,6 +68,7 @@ Konten sejarah yang diceritain dengan gaya ngobrol santai, pakai narasi suara Ba
 | 062 | [Dulu Ada yang Nonton Bioskop dari Belakang Layar: Bioskop Pertama di Tanah Abang, "Kelas Kambing" & Bung Karno (1900–1926)](konten/062-bioskop-pertama-belakang-layar/naskah.md) | Shorts 9:16 ✅ |
 | 063 | [THR Pertama Itu Utang: dari "Persekot" Pamong Praja, Mogok Buruh 1952, sampai Nama THR yang Baru Resmi 1994 (1951–2016)](konten/063-thr-pertama-itu-utang/naskah.md) | Shorts 9:16 ✅ |
 | 064 | [Indonesia Pernah Dipimpin dari Hutan: PDRI, Telegram yang Nggak Pernah Sampai & Asal-usul Hari Bela Negara (1948–1949)](konten/064-pdri-dipimpin-dari-hutan/naskah.md) | Shorts 9:16 ✅ |
+| 065 | [Hari Ibu Itu Awalnya Bukan Soal Bunga: Lahir dari Kongres Perempuan Indonesia I di Yogyakarta, Dipilih 1938 & Diresmikan 1959 (1928–1959)](konten/065-hari-ibu-lahir-dari-rapat/naskah.md) | Shorts 9:16 ✅ |
 
 ## Struktur
 
