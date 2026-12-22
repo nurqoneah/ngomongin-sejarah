@@ -70,6 +70,7 @@ Konten sejarah yang diceritain dengan gaya ngobrol santai, pakai narasi suara Ba
 | 064 | [Indonesia Pernah Dipimpin dari Hutan: PDRI, Telegram yang Nggak Pernah Sampai & Asal-usul Hari Bela Negara (1948–1949)](konten/064-pdri-dipimpin-dari-hutan/naskah.md) | Shorts 9:16 ✅ |
 | 065 | [Hari Ibu Itu Awalnya Bukan Soal Bunga: Lahir dari Kongres Perempuan Indonesia I di Yogyakarta, Dipilih 1938 & Diresmikan 1959 (1928–1959)](konten/065-hari-ibu-lahir-dari-rapat/naskah.md) | Shorts 9:16 ✅ |
 | 066 | [Desember Itu Artinya Bulan Kesepuluh: Kalender Roma 10 Bulan, Januari–Februari yang Ditambahkan & Asal-usul Nama Bulan (± 713 SM–8 SM)](konten/066-desember-artinya-bulan-kesepuluh/naskah.md) | Shorts 9:16 ✅ |
+| 067 | [Tugu Khatulistiwa Ternyata Meleset: Ekspedisi 1928, Tiang Belian Friedrich Silaban 1938, Kubah 1991 & Koreksi BPPT ± 117 Meter (1928–2005)](konten/067-tugu-khatulistiwa-meleset/naskah.md) | Shorts 9:16 ✅ |
 
 ## Struktur
 
