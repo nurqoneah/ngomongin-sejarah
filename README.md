@@ -72,6 +72,7 @@ Konten sejarah yang diceritain dengan gaya ngobrol santai, pakai narasi suara Ba
 | 066 | [Desember Itu Artinya Bulan Kesepuluh: Kalender Roma 10 Bulan, Januari–Februari yang Ditambahkan & Asal-usul Nama Bulan (± 713 SM–8 SM)](konten/066-desember-artinya-bulan-kesepuluh/naskah.md) | Shorts 9:16 ✅ |
 | 067 | [Tugu Khatulistiwa Ternyata Meleset: Ekspedisi 1928, Tiang Belian Friedrich Silaban 1938, Kubah 1991 & Koreksi BPPT ± 117 Meter (1928–2005)](konten/067-tugu-khatulistiwa-meleset/naskah.md) | Shorts 9:16 ✅ |
 | 068 | [Kenapa Tanggal Libur Warnanya Merah? Aturan Hari Raya 1946, Tinta Merah Abad Pertengahan & Kalender Dinding Romawi Anzio (84–55 SM–2002)](konten/068-kenapa-tanggal-merah/naskah.md) | Shorts 9:16 ✅ |
+| 069 | [Foto Ini Hampir Nggak Pernah Ada: Earthrise, Foto Bumi Terbit dari Apollo 8 yang Nyaris Kelewatan (24 Desember 1968)](konten/069-foto-bumi-terbit/naskah.md) | Shorts 9:16 ✅ |
 
 ## Struktur
 
