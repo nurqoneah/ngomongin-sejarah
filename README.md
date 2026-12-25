@@ -73,6 +73,7 @@ Konten sejarah yang diceritain dengan gaya ngobrol santai, pakai narasi suara Ba
 | 067 | [Tugu Khatulistiwa Ternyata Meleset: Ekspedisi 1928, Tiang Belian Friedrich Silaban 1938, Kubah 1991 & Koreksi BPPT ± 117 Meter (1928–2005)](konten/067-tugu-khatulistiwa-meleset/naskah.md) | Shorts 9:16 ✅ |
 | 068 | [Kenapa Tanggal Libur Warnanya Merah? Aturan Hari Raya 1946, Tinta Merah Abad Pertengahan & Kalender Dinding Romawi Anzio (84–55 SM–2002)](konten/068-kenapa-tanggal-merah/naskah.md) | Shorts 9:16 ✅ |
 | 069 | [Foto Ini Hampir Nggak Pernah Ada: Earthrise, Foto Bumi Terbit dari Apollo 8 yang Nyaris Kelewatan (24 Desember 1968)](konten/069-foto-bumi-terbit/naskah.md) | Shorts 9:16 ✅ |
+| 070 | [Kebun Binatang Ini Pindah Malam-Malam: Ragunan Dulu di Cikini, Tanah Hibah Raden Saleh & Bekas Kandang yang Jadi Taman Ismail Marzuki (1864–1968)](konten/070-ragunan-pindah-malam/naskah.md) | Shorts 9:16 ✅ |
 
 ## Struktur
 
