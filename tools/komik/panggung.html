@@ -267,6 +267,7 @@ window.muat = async (ep) => {
   await document.fonts.load('700 40px "Old Standard TT"').catch(() => {}); await document.fonts.load('40px "IM Fell English SC"').catch(() => {});
   for (let i = 0; i < ep.adegan.length; i++) {
     const A = ep.adegan[i], S = { A, i, t0, dur: A.durasi, aktor: {}, kuda: {} };
+    if (A.gambar) S.img = await muatGambar(A.gambar);
     (A.kuda || []).forEach(k => S.kuda[k.id] = { def: k });
     for (const a of (A.aktor || [])) {
       const B = await muatBoneka(a.tokoh); if (!B) continue;
@@ -290,6 +291,13 @@ function gambarPanel(g, S, t, tr) {
   const zoom = pas * lerp(1, clamp(dari[2] / Math.max(4, ke[2]), .95, 1.15), ease(k)) * (1 + .02 * k);
   const fokusX = xs.length ? tengah * 2 * (pas > 1.02 ? 1 : .5) + (lerp(lihat[0], lihat2[0], ease(k)) - lihat[0]) * .5 : lerp(lihat[0], lihat2[0], ease(k)) + lerp(dari[0], ke[0], ease(k)) * .25;
   const goyang = C.goyang ? Math.sin(dua(t) * 37) * C.goyang * 60 : 0;
+  if (S.img) { const im = S.img, kk = ease(k), arah = A.arah || ['masuk', 'kanan', 'keluar', 'kiri'][S.i % 4];
+    const z0 = arah === 'keluar' ? 1.14 : 1.02, z1 = arah === 'keluar' ? 1.02 : 1.14, z = lerp(z0, z1, kk) * Math.max(PANEL.w / im.width, PANEL.h / im.height);
+    const sisaX = Math.max(0, im.width * z - PANEL.w), sisaY = Math.max(0, im.height * z - PANEL.h), px = arah === 'kanan' ? lerp(.2, .8, kk) : arah === 'kiri' ? lerp(.8, .2, kk) : .5;
+    g.save(); g.beginPath(); g.rect(PANEL.x, PANEL.y, PANEL.w, PANEL.h); g.clip(); g.imageSmoothingQuality = 'high';
+    g.drawImage(im, PANEL.x - sisaX * px, PANEL.y - sisaY * (A.fokusY ?? .4), im.width * z, im.height * z);
+    if (A.redup) { g.fillStyle = `rgba(241,232,210,${A.redup})`; g.fillRect(PANEL.x, PANEL.y, PANEL.w, PANEL.h); }
+    g.restore(); return; }
   g.save(); g.beginPath(); g.rect(PANEL.x, PANEL.y, PANEL.w, PANEL.h); g.clip();
   const geser = -fokusX * 30;
   gambarLatar(g, A, S, geser);

@@ -50,6 +50,66 @@ async def tts(teks, suara, kecepatan, nada, mp3: Path):
     return kata
 
 
+GAYA_GEMINI = "Ucapkan dalam bahasa Indonesia seperti kreator video pendek sejarah: santai, akrab, bersemangat, jelas, dengan tempo cepat dan mengalir tanpa jeda panjang"
+TARGET_DURASI = 92.0   # detik; suara Gemini dipercepat (maks 1,3x) supaya total mendekati ini
+
+
+def tts_gemini(teks, nama_suara, wav: Path):
+    """Suara Gemini TTS (mis. SUARA = "gemini:Charon"). Kuota model utama habis -> model lite. Waktu per kata ditaksir:
+    batas frasa (tanda baca) ditempelkan ke jeda hening terdekat, kata di dalam frasa dibagi menurut panjangnya."""
+    import re
+    sys.path.insert(0, str(Path(__file__).resolve().parent / "drama"))
+    import uji_suara_gemini as g
+    key = g.env()["GEMINI_API_KEY"]
+    import time
+    data, salah = None, None
+    for coba in range(6):                     # 503 = server sibuk -> ulangi; 429 = kuota -> model lite
+        for model in (g.MODEL, "gemini-3.8-flash-lite-tts"):
+            try:
+                data = g.tts(key, teks, nama_suara, GAYA_GEMINI, model); break
+            except SystemExit as e:
+                salah = e
+        if data is not None or "503" not in str(salah):
+            break
+        time.sleep(15 + coba * 10)
+    if data is None:
+        raise salah
+    wav.write_bytes(data)
+    pcm = potong_hening(ke_pcm(wav)).astype(np.float32)
+    n = len(pcm)
+    # jeda hening (>= 0,16 dtk)
+    kotak = int(.02 * SR)
+    keras = np.array([np.abs(pcm[i:i + kotak]).mean() for i in range(0, n, kotak)]) > 260
+    awal = int(np.argmax(keras)) * kotak if keras.any() else 0
+    jeda, i = [], 0
+    while i < len(keras):
+        if not keras[i]:
+            j = i
+            while j < len(keras) and not keras[j]:
+                j += 1
+            if (j - i) * .02 >= .16 and i * kotak > awal and j < len(keras):
+                jeda.append(((i + j) / 2 * kotak, (j - i) * kotak))
+            i = j
+        else:
+            i += 1
+    frasa = [f.split() for f in re.findall(r"[^.,;:!?…]+[.,;:!?…]*", teks) if f.split()]
+    bobot = [sum(len(k) + 2 for k in f) for f in frasa]
+    batas, kum = [float(awal)], 0
+    for b in bobot[:-1]:
+        kum += b
+        c = awal + (n - awal) * kum / sum(bobot)
+        dekat = [m for m, _ in jeda if abs(m - c) < .9 * SR and m > batas[-1] + .2 * SR]
+        batas.append(min(dekat, key=lambda m: abs(m - c)) if dekat else max(c, batas[-1] + .1 * SR))
+    batas.append(float(n))
+    kata = []
+    for f, b0, b1 in zip(frasa, batas, batas[1:]):
+        bb, x = [len(k) + 2 for k in f], b0
+        for k, w in zip(f, bb):
+            d = (b1 - b0) * w / sum(bb)
+            kata.append({"teks": k, "mulai": x / SR, "selesai": (x + d * .92) / SR}); x += d
+    return kata
+
+
 def ke_pcm(mp3: Path) -> np.ndarray:
     out = subprocess.run([FFMPEG, "-v", "error", "-i", str(mp3), "-f", "s16le", "-ac", "1", "-ar", str(SR), "-"],
                          capture_output=True, check=True).stdout
@@ -96,17 +156,43 @@ def main():
     semua_kata: list[se.Kata] = []
     potongan = []
     t = 0.0
+    gem = suara.startswith("gemini:")
+    tempo = 1.0
+    if gem:   # rekam semua adegan dulu; kalau ada yang gagal total, seluruh video pakai suara cadangan (jangan campur suara)
+        try:
+            mentah_dur = 0.0
+            for i, ad in enumerate(adegan):
+                kunci = f"{i:02}-{ad.nama}"
+                raw, js = cache / f"{kunci}.mentah.wav", cache / f"{kunci}.json"
+                sidik = json.dumps([ad.narasi, suara, "mentah"])
+                lama = json.loads(js.read_text(encoding="utf-8")) if js.exists() else {}
+                if lama.get("sidik") != sidik or not raw.exists():
+                    print(f"  TTS  {kunci} (Gemini)")
+                    kata = tts_gemini(ad.narasi, suara.split(":", 1)[1], raw)
+                    js.write_text(json.dumps({"sidik": sidik, "kata": kata}, ensure_ascii=False), encoding="utf-8")
+                mentah_dur += len(potong_hening(ke_pcm(raw))) / SR + JEDA
+            tempo = float(np.clip(mentah_dur / TARGET_DURASI, 1.0, 1.3))
+            print(f"  Suara Gemini: {mentah_dur:.1f} dtk mentah -> dipercepat {tempo:.2f}x")
+        except SystemExit as e:
+            print("  [!] Gemini gagal, seluruh video pakai suara cadangan:", str(e)[:160])
+            gem, suara = False, "id-ID-ArdiNeural"
     for i, ad in enumerate(adegan):
         kunci = f"{i:02}-{ad.nama}"
-        mp3, js = cache / f"{kunci}.mp3", cache / f"{kunci}.json"
-        sidik = json.dumps([ad.narasi, suara, kecepatan, nada])
-        lama = json.loads(js.read_text(encoding="utf-8")) if js.exists() else {}
-        if lama.get("sidik") != sidik or not mp3.exists():
-            print(f"  TTS  {kunci}")
-            kata = asyncio.run(tts(ad.narasi, suara, kecepatan, nada, mp3))
-            js.write_text(json.dumps({"sidik": sidik, "kata": kata}, ensure_ascii=False), encoding="utf-8")
+        if gem:
+            raw, mp3 = cache / f"{kunci}.mentah.wav", cache / f"{kunci}.wav"
+            subprocess.run([FFMPEG, "-y", "-v", "error", "-i", str(raw), "-af", f"atempo={tempo:.3f}", str(mp3)], check=True)
+            kata = [{"teks": k["teks"], "mulai": k["mulai"] / tempo, "selesai": k["selesai"] / tempo}
+                    for k in json.loads((cache / f"{kunci}.json").read_text(encoding="utf-8"))["kata"]]
         else:
-            kata = lama["kata"]
+            mp3, js = cache / f"{kunci}.mp3", cache / f"{kunci}.json"
+            sidik = json.dumps([ad.narasi, suara, kecepatan, nada])
+            lama = json.loads(js.read_text(encoding="utf-8")) if js.exists() else {}
+            if lama.get("sidik") != sidik or not mp3.exists():
+                print(f"  TTS  {kunci}")
+                kata = asyncio.run(tts(ad.narasi, suara, kecepatan, nada, mp3))
+                js.write_text(json.dumps({"sidik": sidik, "kata": kata}, ensure_ascii=False), encoding="utf-8")
+            else:
+                kata = lama["kata"]
         pcm = potong_hening(ke_pcm(mp3))
         ad.mulai = t
         ad.durasi = len(pcm) / SR + JEDA

@@ -89,6 +89,24 @@ def ke_pcm(mp3: Path) -> np.ndarray:
     return pcm[:keras[-1] + int(.06 * SR)] if len(keras) else pcm
 
 
+def rapatkan(pcm, tempo, maks_jeda=.2):
+    """Suara Gemini lambat & banyak jeda: pangkas hening panjang jadi maks_jeda dtk, lalu percepat (atempo)."""
+    k = int(.02 * SR)
+    sunyi = np.array([np.abs(pcm[i:i + k]).mean() < .006 for i in range(0, len(pcm), k)])
+    simpan, lari = np.ones(len(sunyi), bool), 0
+    for i, sy in enumerate(sunyi):
+        lari = lari + 1 if sy else 0
+        if lari * .02 > maks_jeda:
+            simpan[i] = False
+    pcm = np.concatenate([pcm[i * k:(i + 1) * k] for i in np.nonzero(simpan)[0]]) if simpan.any() else pcm
+    if abs(tempo - 1) < .01:
+        return pcm
+    raw = subprocess.run([FFMPEG, "-v", "error", "-f", "s16le", "-ar", str(SR), "-ac", "1", "-i", "-", "-af", f"atempo={tempo:.3f}",
+                          "-f", "s16le", "-ar", str(SR), "-ac", "1", "-"], input=(np.clip(pcm, -1, 1) * 32767).astype(np.int16).tobytes(),
+                         capture_output=True, check=True).stdout
+    return np.frombuffer(raw, np.int16).astype(np.float32) / 32768
+
+
 def ucapan(teks, pelafalan):
     for a, b in pelafalan.items():
         teks = teks.replace(a, b)
@@ -163,13 +181,59 @@ def main():
     cache = out_dir / "_cache"
     cache.mkdir(parents=True, exist_ok=True)
 
+    # 0. hemat kuota Gemini (10 permintaan/hari): beberapa adegan direkam dalam SATU permintaan, lalu dipotong di jeda terpanjang
+    if getattr(ep, "SUARA", "baris") == "adegan" and tokoh["narator"].get("mesin") == "gemini":
+        TN = tokoh["narator"]
+        antre = []
+        for A in ep.ADEGAN:
+            if not A.get("baris"):
+                continue
+            semua = " ".join(ucapan(b[1], pelaf) for b in A["baris"])
+            sidik = hashlib.sha1(json.dumps([semua, TN["suara"], TN.get("laju"), TN.get("nada"), TN.get("gaya"), True, "adegan"]).encode()).hexdigest()[:12]
+            if not (cache / f"{sidik}.wav").exists():
+                antre.append((semua, cache / f"{sidik}.wav"))
+        maks_kata, rombongan = getattr(ep, "KATA_PER_REKAMAN", 115), []
+        for item in antre:
+            if rombongan and sum(len(x[0].split()) for x in rombongan[-1]) + len(item[0].split()) <= maks_kata:
+                rombongan[-1].append(item)
+            else:
+                rombongan.append([item])
+        for ri, R in enumerate(rombongan):
+            if len(R) == 1:
+                continue  # direkam biasa di bawah
+            print(f"  TTS rombongan {ri + 1}/{len(rombongan)}: {len(R)} adegan, {sum(len(x[0].split()) for x in R)} kata")
+            f_r = cache / f"rombongan-{R[0][1].stem}.wav"
+            tts_gemini("\n\n".join(x[0] for x in R), TN, None, f_r)
+            pcm_r = ke_pcm(f_r)
+            k = int(.02 * SR)
+            sunyi = np.array([np.abs(pcm_r[i:i + k]).mean() < .006 for i in range(0, len(pcm_r), k)])
+            jeda, awal = [], None  # (tengah_dtk, panjang_dtk)
+            for i, sy in enumerate(list(sunyi) + [False]):
+                if sy and awal is None:
+                    awal = i
+                elif not sy and awal is not None:
+                    if (i - awal) * .02 >= .25:
+                        jeda.append(((i + awal) / 2 * .02, (i - awal) * .02))
+                    awal = None
+            bobot = np.cumsum([len(x[0]) + 30 for x in R]).astype(float)
+            total, batas = len(pcm_r) / SR, [0.0]
+            for x in bobot[:-1] / bobot[-1]:
+                c = x * total
+                kand = [j for j in jeda if j[0] > batas[-1] + 1.0 and abs(j[0] - c) < 5.0]
+                batas.append(max(kand, key=lambda j: j[1] - .35 * abs(j[0] - c))[0] if kand else c)
+            batas.append(total)
+            for (teks_a, f_a), b0, b1 in zip(R, batas, batas[1:]):
+                tulis_wav(f_a, pcm_r[int(b0 * SR):int(b1 * SR)])
+            print("   batas adegan (dtk):", [round(b, 1) for b in batas])
+
     # 1. suara per baris
     timeline_adegan, semua_baris, potongan, adegan_t = [], [], [], []
     t = 0.0
     for ai, A in enumerate(ep.ADEGAN):
         A = dict(A)
         aktor_dari_tokoh = {x["tokoh"]: x["id"] for x in A.get("aktor", [])}
-        tr = A.get("jeda_awal", .35)
+        dongeng = getattr(ep, "SUARA", "baris") == "adegan"
+        tr = A.get("jeda_awal", .15 if dongeng else .35)
         baris_t = []
         # mode dongeng: satu rekaman utuh per adegan (narator membacakan semuanya) -> tidak patah-patah
         irisan = None
@@ -192,6 +256,12 @@ def main():
                                 raise
                             time.sleep(2 + coba * 2)
             pcm_a = ke_pcm(f_adegan)
+            if gem:
+                # tempo otomatis: rekaman per adegan Charon lambat (±1,5 kata/dtk), rekaman rombongan sudah wajar (±2,4)
+                pcm_a = rapatkan(pcm_a, 1.0)
+                laju_kata = len(semua.split()) / max(.5, len(pcm_a) / SR)
+                tempo = getattr(ep, "TEMPO", None) or float(np.clip(getattr(ep, "KATA_PER_DETIK", 2.45) / laju_kata, 1.0, 1.25))
+                pcm_a = rapatkan(pcm_a, tempo)
             # batas antarbaris: proporsi jumlah huruf, digeser ke titik paling sunyi di sekitarnya
             bobot = np.cumsum([len(ucapan(b[1], pelaf)) + 8 for b in A["baris"]]).astype(float)
             batas = [0]
@@ -261,10 +331,12 @@ def main():
                                 "aktor": aktor_dari_tokoh.get(siapa), "ekspresi": ekspresi, "kata": kata, "env": env})
             potongan.append((t + tr, pcm))
             tr += d + (b[3] if len(b) > 3 else JEDA_BARIS)
-        dur = max(A.get("min_durasi", 0), tr + A.get("jeda_akhir", .45))
+        dur = max(A.get("min_durasi", 0), tr + A.get("jeda_akhir", .2 if dongeng else .45))
         A["aksi"] = [[round(waktu_aksi(w, baris_t, dur), 3), *rest] for w, *rest in A.get("aksi", [])]
         A["durasi"] = round(dur, 3)
         A.pop("baris", None)
+        if A.get("gambar"):
+            A["gambar"] = (folder / "gambar" / A["gambar"]).as_uri()
         timeline_adegan.append(A)
         adegan_t.append((t, t + dur))
         t += dur

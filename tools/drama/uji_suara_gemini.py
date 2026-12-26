@@ -48,8 +48,12 @@ def tts(key, teks, suara, gaya=None, model=MODEL):
                 data = json.load(r)
             break
         except urllib.error.HTTPError as e:
-            pesan = e.read().decode(errors="replace")[:300]
-            if e.code == 429 and coba < 4:
+            penuh = e.read().decode(errors="replace")
+            pesan = penuh[:300]
+            harian = "perday" in penuh.lower().replace("_", "").replace(" ", "")  # kuota harian habis: menunggu tidak menolong
+            if e.code in (500, 503) and coba < 4:
+                print(f"    server sibuk ({e.code}), tunggu {15 * (coba + 1)} dtk…"); time.sleep(15 * (coba + 1)); continue
+            if e.code == 429 and coba < 4 and not harian:
                 print(f"    batas kuota, tunggu {20 * (coba + 1)} dtk…"); time.sleep(20 * (coba + 1)); continue
             raise SystemExit(f"HTTP {e.code}: {pesan}")
     inl = data["candidates"][0]["content"]["parts"][0]["inlineData"]
