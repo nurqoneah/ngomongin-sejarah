@@ -358,7 +358,7 @@ window.gambar = (t, kualitas = .88) => {
   g.restore();
   // teks besar (ditempel keras)
   if (A.teks_besar && tr < (A.teks_besar_durasi || 3.2)) { const d = A.teks_besar_durasi || 3.2, kk = pegas(clamp(dua(tr) / .32)), a = clamp((d - tr) / .15);
-    g.save(); g.globalAlpha = a; g.translate(W / 2, PANEL.y + PANEL.h - 230); g.rotate(-.04); g.scale(lerp(2.2, 1, kk), lerp(2.2, 1, kk)); g.font = '124px "Lilita One", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.save(); g.globalAlpha = a; g.translate(W / 2, PANEL.y + PANEL.h - 470); g.rotate(-.04); g.scale(lerp(2.2, 1, kk), lerp(2.2, 1, kk)); g.font = '124px "Lilita One", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
     A.teks_besar.split('\n').forEach((b, i, arr) => teksTinta(g, b, 0, (i - (arr.length - 1) / 2) * 136, '#ffd76a', TINTA, 22)); g.restore(); }
   // narasi / ucapan
   const b = EP.baris.find(b => t >= b.t0 - .02 && t <= b.t1 + .12 && b.t0 >= S.t0 - .01);
