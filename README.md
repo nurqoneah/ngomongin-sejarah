@@ -76,6 +76,7 @@ Konten sejarah yang diceritain dengan gaya ngobrol santai, pakai narasi suara Ba
 | 070 | [Kebun Binatang Ini Pindah Malam-Malam: Ragunan Dulu di Cikini, Tanah Hibah Raden Saleh & Bekas Kandang yang Jadi Taman Ismail Marzuki (1864–1968)](konten/070-ragunan-pindah-malam/naskah.md) | Shorts 9:16 ✅ |
 | 071 | [Satu Kata yang Menyelamatkan Satu Pulau: Smong Simeulue, dari Tsunami 1907 sampai Tsunami Aceh 2004 (1907–2004)](konten/071-smong-simeulue/naskah.md) | Shorts 9:16 ✅ |
 | 072 | [Asal-Usul Plastik Gelembung: Wallpaper Gagal, Rumah Kaca Gagal, sampai Membungkus Komputer (1957–1960-an)](konten/072-plastik-gelembung/naskah.md) | Shorts 9:16 ✅ |
+| 073 | [Asal-Usul Teh Celup: Kisah Kantong Sutra yang Salah Dipahami & Paten Dua Perempuan yang Jarang Disebut (1901–1908)](konten/073-teh-celup/naskah.md) | Shorts 9:16 ✅ |
 
 ## Struktur
 
